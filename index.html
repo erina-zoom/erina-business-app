@@ -1,0 +1,615 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2457a6">
+  <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
+  <title>ERINA BUSINESS</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+
+<body>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div class="header-logo">
+      <strong>ERINA BUSINESS</strong>
+      <span>ビジネス管理</span>
+    </div>
+
+    <div class="header-actions">
+      <span>ゲスト</span>
+      <button type="button" id="notification-button">🔔</button>
+    </div>
+  </header>
+
+  <main id="main-content">
+
+    <!-- =========================
+         ホーム
+    ========================== -->
+    <section id="home-page" class="page active">
+
+      <div class="welcome-card">
+        <h2>おかえりなさい！</h2>
+        <p>今日も一緒に頑張りましょう。</p>
+        <p id="current-month">2026年12月度</p>
+      </div>
+
+      <!-- 月間目標 -->
+      <section class="content-card">
+        <h3>今月の目標</h3>
+
+        <div class="dashboard-grid">
+
+          <div class="stat-card">
+            <span>目標個数</span>
+            <strong id="goal-count">0個</strong>
+          </div>
+
+          <div class="stat-card">
+            <span>販売個数</span>
+            <strong id="actual-count">0個</strong>
+          </div>
+
+          <div class="stat-card">
+            <span>目標ポイント</span>
+            <strong id="goal-points">0pt</strong>
+          </div>
+
+          <div class="stat-card">
+            <span>獲得ポイント</span>
+            <strong id="actual-points">0pt</strong>
+          </div>
+
+        </div>
+
+        <h4>個数達成率</h4>
+        <div class="progress-bar">
+          <div id="count-progress" class="progress-fill"></div>
+        </div>
+        <p id="count-progress-label">0%</p>
+
+        <h4>ポイント達成率</h4>
+        <div class="progress-bar">
+          <div id="points-progress" class="progress-fill"></div>
+        </div>
+        <p id="points-progress-label">0%</p>
+      </section>
+
+      <!-- 6回の実績 -->
+      <section class="content-card">
+        <h3>集計実績一覧</h3>
+        <p id="home-report-month">2026年12月度</p>
+
+        <div class="table-wrapper">
+          <table class="performance-table">
+            <thead>
+              <tr>
+                <th>集計回</th>
+                <th>集計日</th>
+                <th>目標個数</th>
+                <th>実績個数</th>
+                <th>獲得pt</th>
+              </tr>
+            </thead>
+
+            <tbody id="report-performance-list">
+              <tr>
+                <td>第1回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+              <tr>
+                <td>第2回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+              <tr>
+                <td>第3回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+              <tr>
+                <td>第4回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+              <tr>
+                <td>第5回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+              <tr>
+                <td>第6回</td>
+                <td>未設定</td>
+                <td>0個</td>
+                <td>0個</td>
+                <td>0pt</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 次回集計 -->
+      <section class="content-card">
+        <h3>次回の集計予定</h3>
+        <p id="next-report">集計日が設定されていません。</p>
+      </section>
+
+      <!-- 最近の注文 -->
+      <section class="content-card">
+        <h3>最近の注文</h3>
+        <div id="recent-orders">
+          <p>まだ注文がありません。</p>
+        </div>
+      </section>
+
+    </section>
+
+
+    <!-- =========================
+         注文入力
+    ========================== -->
+    <section id="order-page" class="page">
+
+      <h2>注文入力</h2>
+
+      <!-- お客様情報 -->
+      <section class="content-card" id="order-entry-section">
+
+        <h3>👤 お客様情報</h3>
+
+        <div class="form-group">
+          <label for="order-customer">お客様を選択</label>
+          <select id="order-customer">
+            <option value="">お客様を選択してください</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="order-rank">今回の注文に適用するランク</label>
+          <select id="order-rank">
+            <option value="auto">顧客の登録ランクに合わせる</option>
+            <option value="アンバー">アンバー</option>
+            <option value="グリーン">グリーン</option>
+            <option value="イエロー">イエロー</option>
+            <option value="ホワイト">ホワイト</option>
+          </select>
+          <small>通常は自動設定のまま使用してください。昇格時などは変更できます。</small>
+        </div>
+
+        <div class="form-group">
+          <label for="order-date">注文日</label>
+          <input type="date" id="order-date">
+        </div>
+
+      </section>
+
+      <!-- 商品一覧 -->
+      <section class="content-card">
+
+        <h3>🛍️ 商品一覧</h3>
+
+        <input
+          type="search"
+          id="product-search"
+          placeholder="商品名で検索"
+        >
+
+        <select id="product-category-filter">
+          <option value="">すべてのカテゴリー</option>
+        </select>
+
+        <p id="product-count">商品を読み込み中...</p>
+
+        <div id="product-list">
+          <p>商品一覧を準備しています。</p>
+        </div>
+
+      </section>
+
+      <!-- カート・注文合計 -->
+      <section class="content-card">
+
+        <h3>🛒 注文カート</h3>
+
+        <div id="order-cart">
+          <p>まだ商品が選択されていません。</p>
+        </div>
+
+        <div class="order-total">
+
+          <p>
+            合計個数：
+            <strong id="order-total-count">0個</strong>
+          </p>
+
+          <p>
+            合計金額：
+            <strong id="order-total-price">0円</strong>
+          </p>
+
+          <p>
+            合計ポイント：
+            <strong id="order-total-points">0pt</strong>
+          </p>
+
+        </div>
+
+        <button type="button" id="save-order-button">
+          この内容で注文を保存する
+        </button>
+
+        <p id="order-message"></p>
+
+      </section>
+
+    </section>
+
+
+    
+<!-- =========================
+     顧客管理
+========================== -->
+<section id="customer-page" class="page">
+
+  <h2>顧客管理</h2>
+
+  <!-- 新規顧客登録 -->
+  <section class="content-card">
+
+    <h3>👤 新しいお客様を登録</h3>
+
+    <div class="form-group">
+      <label for="customer-name">お客様のお名前</label>
+      <input
+        type="text"
+        id="customer-name"
+        placeholder="例：山田 花子"
+      >
+    </div>
+    <div class="form-group">
+  <label for="customer-number">会員番号（会員のみ）</label>
+  <input
+    type="text"
+    id="customer-number"
+    placeholder="会員番号を入力（一般購入は空欄）"
+  >
+</div>
+
+    <div class="form-group">
+      <label for="customer-rank">ランク</label>
+      <select id="customer-rank">
+        <option value="ホワイト">ホワイト</option>
+        <option value="イエロー">イエロー</option>
+        <option value="グリーン">グリーン</option>
+        <option value="アンバー">アンバー</option>
+        <option value="MIT Jr.">MIT Jr.</option>
+        <option value="MIT">MIT</option>
+        <option value="DM">DM</option>
+        <option value="RM">RM</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="customer-phone">電話番号</label>
+      <input
+        type="tel"
+        id="customer-phone"
+        placeholder="任意"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="customer-address">住所</label>
+      <input
+        type="text"
+        id="customer-address"
+        placeholder="任意"
+      >
+    </div>
+
+    <button type="button" id="add-customer-button">
+      ＋ お客様を登録する
+    </button>
+
+  </section>
+
+  <!-- 登録済み顧客一覧 -->
+  <section class="content-card">
+
+    <h3>登録済みのお客様</h3>
+
+    <input
+      type="search"
+      id="customer-search"
+      placeholder="お客様の名前で検索"
+    >
+
+    <div id="customer-list">
+      <p>まだ顧客が登録されていません。</p>
+    </div>
+
+  </section>
+
+</section>
+
+
+
+    <!-- =========================
+         月度別
+    ========================== -->
+    <section id="monthly-page" class="page">
+
+      <h2>月度別実績</h2>
+
+      <section class="content-card">
+
+        <div class="month-navigation">
+          <button type="button" id="prev-month">◀ 前月</button>
+          <strong id="selected-month">2026年12月度</strong>
+          <button type="button" id="next-month">翌月 ▶</button>
+        </div>
+
+        <div id="monthly-content">
+          <p>月度データを読み込んでいます。</p>
+        </div>
+
+      </section>
+
+    </section>
+
+
+    <!-- =========================
+         設定
+    ========================== -->
+    <section id="settings-page" class="page">
+
+      <h2>設定</h2>
+
+      <!-- デザインテーマ -->
+      <section class="content-card">
+
+        <h3>デザインテーマ</h3>
+
+        <div class="theme-options">
+
+          <button type="button" class="theme-option active" data-theme="simple">
+            シンプル
+          </button>
+
+          <button type="button" class="theme-option" data-theme="dark">
+            ダーク
+          </button>
+
+          <button type="button" class="theme-option" data-theme="luxury">
+            高級感
+          </button>
+
+          <button type="button" class="theme-option" data-theme="natural">
+            ナチュラル
+          </button>
+
+        </div>
+
+      </section>
+
+      <!-- 文字サイズ -->
+      <section class="content-card">
+
+        <h3>文字サイズ</h3>
+
+        <div class="font-options">
+          <button type="button" data-font="small">小</button>
+          <button type="button" data-font="normal" class="active">標準</button>
+          <button type="button" data-font="large">大</button>
+          <button type="button" data-font="extra-large">特大</button>
+        </div>
+
+      </section>
+
+      <!-- 月度・目標設定 -->
+      <section class="content-card">
+
+        <h3>月度・目標設定</h3>
+
+        <div class="form-group">
+          <label for="setting-month">対象月度</label>
+          <input type="month" id="setting-month">
+        </div>
+
+        <div class="form-group">
+          <label for="monthly-closing-day">月度の締め日</label>
+
+          <select id="monthly-closing-day">
+            <option value="19">19日締め</option>
+            <option value="20">20日締め</option>
+            <option value="21" selected>21日締め</option>
+            <option value="22">22日締め</option>
+            <option value="23">23日締め</option>
+            <option value="24">24日締め</option>
+            <option value="25">25日締め</option>
+            <option value="26">26日締め</option>
+          </select>
+
+          <p>締め日の翌日から新しい月度に切り替わります。</p>
+        </div>
+
+        <div class="form-group">
+          <label for="monthly-goal-count">月間目標個数</label>
+          <input
+            type="number"
+            id="monthly-goal-count"
+            min="0"
+            placeholder="例：50"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="monthly-goal-points">月間目標ポイント</label>
+          <input
+            type="number"
+            id="monthly-goal-points"
+            min="0"
+            step="0.01"
+            placeholder="例：62.5"
+          >
+        </div>
+
+        <h4>集計スケジュール</h4>
+
+        <div class="report-setting">
+          <label>第1回</label>
+          <input type="number" id="report-date-1" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-1" min="0" placeholder="累計目標個数">
+        </div>
+
+        <div class="report-setting">
+          <label>第2回</label>
+          <input type="number" id="report-date-2" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-2" min="0" placeholder="累計目標個数">
+        </div>
+
+        <div class="report-setting">
+          <label>第3回</label>
+          <input type="number" id="report-date-3" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-3" min="0" placeholder="累計目標個数">
+        </div>
+
+        <div class="report-setting">
+          <label>第4回</label>
+          <input type="number" id="report-date-4" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-4" min="0" placeholder="累計目標個数">
+        </div>
+
+        <div class="report-setting">
+          <label>第5回</label>
+          <input type="number" id="report-date-5" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-5" min="0" placeholder="累計目標個数">
+        </div>
+
+        <div class="report-setting">
+          <label>第6回</label>
+          <input type="number" id="report-date-6" min="1" max="31" step="1" placeholder="日">
+          <input type="number" id="report-goal-6" min="0" placeholder="累計目標個数">
+        </div>
+
+        <button type="button" id="save-monthly-settings">
+          月度設定を保存する
+        </button>
+
+        <div id="monthly-settings-message"></div>
+
+      </section>
+
+      <!-- アカウント -->
+<section class="content-card" id="account-section">
+
+  <h3>アカウント</h3>
+
+  <div id="auth-area">
+
+    <div class="form-group">
+      <label for="auth-email">メールアドレス</label>
+      <input
+        type="email"
+        id="auth-email"
+        placeholder="メールアドレスを入力"
+        autocomplete="email"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="auth-password">パスワード</label>
+      <input
+        type="password"
+        id="auth-password"
+        placeholder="パスワードを入力"
+        autocomplete="current-password"
+      >
+    </div>
+
+    <button type="button" id="login-button">
+      ログイン
+    </button>
+
+    <button type="button" id="signup-button">
+      新規アカウント登録
+    </button>
+
+    <button type="button" id="reset-password-button">
+      パスワードを忘れた場合
+    </button>
+
+  </div>
+
+  <div id="logged-in-area" hidden>
+    <p>ログイン中：</p>
+    <strong id="logged-in-email"></strong>
+    <button type="button" id="logout-button">
+      ログアウト
+    </button>
+  </div>
+
+  <p id="auth-message"></p>
+
+</section>
+
+    </section>
+
+  </main>
+
+
+  <!-- =========================
+       下部ナビゲーション
+  ========================== -->
+  <nav class="bottom-nav">
+
+    <button type="button" class="nav-item active" data-page="home">
+      <span>🏠</span>
+      <span>ホーム</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="order">
+      <span>🛒</span>
+      <span>注文入力</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="customer">
+      <span>👥</span>
+      <span>顧客</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="monthly">
+      <span>📊</span>
+      <span>月度別</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="settings">
+      <span>⚙️</span>
+      <span>設定</span>
+    </button>
+
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>

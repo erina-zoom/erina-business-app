@@ -1,0 +1,2042 @@
+
+/* ========================================
+   ERINA BUSINESS APP
+   メインアプリケーション
+======================================== */
+
+/* ========================================
+   1. 基本設定
+======================================== */
+
+const APP_CONFIG = {
+  defaultTheme: "simple",
+  defaultFont: "normal",
+  defaultClosingDay: 21
+};
+
+const SETTINGS_KEY = "erinaSettings";
+const CUSTOMER_STORAGE_KEY = "erinaDemoCustomers";
+const MONTHLY_SETTINGS_KEY = "erinaMonthlySettings";
+const CLOSING_DAY_KEY = "erinaClosingDay";
+const ORDER_STORAGE_KEY = "erinaDemoOrders";
+
+function readStorage(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value ?? fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+/* ========================================
+   2. アプリ全体の設定
+======================================== */
+
+let settings = {
+  theme: APP_CONFIG.defaultTheme,
+  font: APP_CONFIG.defaultFont,
+  ...readStorage(SETTINGS_KEY, {})
+};
+
+function saveSettings() {
+  writeStorage(SETTINGS_KEY, settings);
+}
+
+/* ========================================
+   3. 締め日の管理
+======================================== */
+
+function getClosingDay() {
+  const value = Number(localStorage.getItem(CLOSING_DAY_KEY));
+
+  if (
+    Number.isInteger(value) &&
+    value >= 19 &&
+    value <= 26
+  ) {
+    return value;
+  }
+
+  return APP_CONFIG.defaultClosingDay;
+}
+
+function saveClosingDay(day) {
+  const value = Number(day);
+
+  if (
+    !Number.isInteger(value) ||
+    value < 19 ||
+    value > 26
+  ) {
+    return false;
+  }
+
+  localStorage.setItem(CLOSING_DAY_KEY, String(value));
+  return true;
+}
+
+function getValidMonthClosingDay(data) {
+  const day = Number(data?.closingDay);
+
+  if (
+    Number.isInteger(day) &&
+    day >= 19 &&
+    day <= 26
+  ) {
+    return day;
+  }
+
+  return getClosingDay();
+}
+
+function getEffectiveClosingDay(year, month, closingDay) {
+  const lastDay = new Date(year, month, 0).getDate();
+
+  return Math.min(Number(closingDay), lastDay);
+}
+
+/*
+  月度の考え方
+
+  21日締めの場合
+  2026年12月度 = 2026/11/22 ～ 2026/12/21
+  2027年1月度  = 2026/12/22 ～ 2027/1/21
+
+  25日締めの場合
+  2027年1月度  = 2026/12/26 ～ 2027/1/25
+*/
+
+function getTodayMonth() {
+  const today = new Date();
+  const closingDay = getClosingDay();
+
+  let year = today.getFullYear();
+  let month = today.getMonth() + 1;
+
+  if (today.getDate() > closingDay) {
+    month++;
+
+    if (month > 12) {
+      month = 1;
+      year++;
+    }
+  }
+
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function getMonthDateRange(monthKey, closingDay) {
+  const [year, month] = monthKey.split("-").map(Number);
+
+  const endDay = getEffectiveClosingDay(
+    year,
+    month,
+    closingDay
+  );
+
+  const endDate = new Date(year, month - 1, endDay);
+
+  const previousMonth = new Date(year, month - 2, 1);
+
+  const previousClosingDay = getEffectiveClosingDay(
+    previousMonth.getFullYear(),
+    previousMonth.getMonth() + 1,
+    closingDay
+  );
+
+  const startDate = new Date(
+    previousMonth.getFullYear(),
+    previousMonth.getMonth(),
+    previousClosingDay + 1
+  );
+
+  return {
+    start: startDate,
+    end: endDate
+  };
+}
+
+function formatDate(date) {
+  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
+}
+
+function formatMonthLabel(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+
+  return `${year}年${month}月度`;
+}
+
+function addMonthsToKey(monthKey, amount) {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(year, month - 1 + amount, 1);
+
+  return `${date.getFullYear()}-${String(
+    date.getMonth() + 1
+  ).padStart(2, "0")}`;
+}
+
+/* ========================================
+   4. 月度設定データ
+======================================== */
+
+function getMonthlySettings() {
+  return readStorage(MONTHLY_SETTINGS_KEY, {});
+}
+
+function getMonthSettings(monthKey) {
+  const allSettings = getMonthlySettings();
+  return allSettings[monthKey] || {};
+}
+
+function getMonthClosingDay(monthKey) {
+  const data = getMonthSettings(monthKey);
+
+  return getValidMonthClosingDay(data);
+}
+
+/* ========================================
+   5. 集計日の計算
+======================================== */
+
+function getReportDates(monthKey, reports, closingDay) {
+  const range = getMonthDateRange(monthKey, closingDay);
+
+  let previousDate = new Date(range.start);
+  const result = [];
+
+  for (let i = 0; i < 6; i++) {
+    const report = reports?.[i] || {};
+    const day = Number(report.date);
+
+    if (
+      !Number.isInteger(day) ||
+      day < 1 ||
+      day > 31
+    ) {
+      result.push(null);
+      continue;
+    }
+
+    let year = previousDate.getFullYear();
+    let month = previousDate.getMonth();
+
+    if (i > 0 && day <= previousDate.getDate()) {
+      month++;
+    }
+
+    let targetDate = new Date(year, month, day);
+
+    // 月末を超えた日付は月末に補正
+    if (targetDate.getMonth() !== new Date(year, month, 1).getMonth()) {
+      targetDate = new Date(year, month + 1, 0);
+    }
+
+    result.push(targetDate);
+    previousDate = targetDate;
+  }
+
+  return result;
+}
+
+/* ========================================
+   6. 画面切り替え
+======================================== */
+
+function changePage(pageName) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.remove("active");
+  });
+
+  document.querySelectorAll(".nav-item").forEach(button => {
+    button.classList.remove("active");
+  });
+
+  const targetPage = document.getElementById(`${pageName}-page`);
+  const targetButton = document.querySelector(
+    `[data-page="${pageName}"]`
+  );
+
+  if (!targetPage || !targetButton) return;
+
+  targetPage.classList.add("active");
+  targetButton.classList.add("active");
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
+
+  if (pageName === "home") {
+    renderHome();
+  }
+
+  if (pageName === "monthly") {
+    renderMonthlyPage();
+  }
+}
+
+document.querySelectorAll(".nav-item").forEach(button => {
+  button.addEventListener("click", () => {
+    changePage(button.dataset.page);
+  });
+});
+
+/* ========================================
+   7. デザインテーマ
+======================================== */
+
+function applyTheme(theme) {
+  const availableThemes = [
+    "simple",
+    "dark",
+    "luxury",
+    "natural"
+  ];
+
+  if (!availableThemes.includes(theme)) {
+    theme = APP_CONFIG.defaultTheme;
+  }
+
+  settings.theme = theme;
+
+  if (theme === "simple") {
+    document.body.removeAttribute("data-theme");
+  } else {
+    document.body.dataset.theme = theme;
+  }
+
+  document.querySelectorAll(".theme-option").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.theme === theme
+    );
+  });
+
+  saveSettings();
+}
+
+document.querySelectorAll(".theme-option").forEach(button => {
+  button.addEventListener("click", () => {
+    applyTheme(button.dataset.theme);
+  });
+});
+
+/* ========================================
+   8. 文字サイズ
+======================================== */
+
+function applyFontSize(font) {
+  const availableFonts = [
+    "small",
+    "normal",
+    "large",
+    "extra-large"
+  ];
+
+  if (!availableFonts.includes(font)) {
+    font = APP_CONFIG.defaultFont;
+  }
+
+  settings.font = font;
+  document.body.dataset.font = font;
+
+  document.querySelectorAll(".font-options button").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.font === font
+    );
+  });
+
+  saveSettings();
+}
+
+document.querySelectorAll(".font-options button").forEach(button => {
+  button.addEventListener("click", () => {
+    applyFontSize(button.dataset.font);
+  });
+});
+
+/* ========================================
+   9. 顧客管理
+======================================== */
+
+let customers = [];
+
+function loadCustomers() {
+  const saved = readStorage(CUSTOMER_STORAGE_KEY, []);
+  customers = Array.isArray(saved) ? saved : [];
+}
+
+function saveCustomers() {
+  writeStorage(CUSTOMER_STORAGE_KEY, customers);
+}
+
+
+
+function renderCustomers() {
+  const list = document.getElementById("customer-list");
+  const search = document.getElementById("customer-search");
+
+  if (!list) return;
+
+  const keyword = search?.value.trim().toLowerCase() || "";
+
+  const filtered = customers.filter(customer =>
+    String(customer.name || "").toLowerCase().includes(keyword)
+  );
+
+  list.replaceChildren();
+
+  // 一般購入（会員登録なし）の注文履歴
+  const generalCard = document.createElement("div");
+  generalCard.className = "customer-card";
+
+  const generalTitle = document.createElement("strong");
+  generalTitle.textContent = "一般購入（会員登録なし）";
+
+  const generalHistoryButton = document.createElement("button");
+  generalHistoryButton.type = "button";
+  generalHistoryButton.textContent = "一般購入の注文履歴を見る";
+
+  const generalHistoryArea = document.createElement("div");
+  generalHistoryArea.className = "customer-order-history";
+  generalHistoryArea.hidden = true;
+
+  generalHistoryButton.addEventListener("click", () => {
+    generalHistoryArea.hidden = !generalHistoryArea.hidden;
+
+    generalHistoryButton.textContent = generalHistoryArea.hidden
+      ? "一般購入の注文履歴を見る"
+      : "注文履歴を閉じる";
+
+    if (!generalHistoryArea.hidden) {
+      renderCustomerOrders("", generalHistoryArea);
+    }
+  });
+
+  generalCard.append(
+    generalTitle,
+    generalHistoryButton,
+    generalHistoryArea
+  );
+
+  list.appendChild(generalCard);
+
+  // 登録済み顧客がいない場合
+  if (filtered.length === 0) {
+    const message = document.createElement("p");
+    message.textContent = customers.length === 0
+      ? "まだ顧客が登録されていません。"
+      : "該当するお客様はいません。";
+
+    list.appendChild(message);
+    return;
+  }
+
+  // 登録済み顧客の表示
+  filtered.forEach(customer => {
+    const card = document.createElement("div");
+    card.className = "customer-card";
+
+    const info = document.createElement("div");
+
+    const name = document.createElement("strong");
+    name.textContent = customer.name;
+
+    const rank = document.createElement("p");
+rank.textContent = `ランク：${customer.rank}`;
+
+info.append(name, rank);
+
+// 会員番号（登録されている場合のみ表示）
+if (customer.memberNumber) {
+  const memberNumber = document.createElement("p");
+  memberNumber.textContent = `会員番号：${customer.memberNumber}`;
+  info.appendChild(memberNumber);
+}
+
+
+    if (customer.phone) {
+      const phone = document.createElement("p");
+      phone.textContent = `電話番号：${customer.phone}`;
+      info.appendChild(phone);
+    }
+
+    if (customer.address) {
+      const address = document.createElement("p");
+      address.textContent = `住所：${customer.address}`;
+      info.appendChild(address);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "customer-actions";
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "編集";
+    editButton.addEventListener("click", () => {
+      editCustomer(customer.id);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "削除";
+    deleteButton.addEventListener("click", () => {
+      deleteCustomer(customer.id);
+    });
+
+    const historyButton = document.createElement("button");
+    historyButton.type = "button";
+    historyButton.textContent = "注文履歴を見る";
+
+    const historyArea = document.createElement("div");
+    historyArea.className = "customer-order-history";
+    historyArea.hidden = true;
+
+    historyButton.addEventListener("click", () => {
+      historyArea.hidden = !historyArea.hidden;
+
+      historyButton.textContent = historyArea.hidden
+        ? "注文履歴を見る"
+        : "注文履歴を閉じる";
+
+      if (!historyArea.hidden) {
+        renderCustomerOrders(customer.id, historyArea);
+      }
+    });
+
+    actions.append(editButton, deleteButton);
+    card.append(info, actions, historyButton, historyArea);
+    list.appendChild(card);
+  });
+}
+
+
+
+
+/* ========================================
+   顧客別注文履歴・変更・削除
+======================================== */
+
+function renderCustomerOrders(customerId, container) {
+  const orders = getOrders()
+    .filter(order => order.customerId === customerId)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  container.replaceChildren();
+
+  if (orders.length === 0) {
+    container.textContent = "注文履歴はありません。";
+    return;
+  }
+
+  orders.forEach(order => {
+    const orderCard = document.createElement("div");
+    orderCard.className = "customer-order-card";
+
+    const date = document.createElement("strong");
+    date.textContent = order.date || "日付未設定";
+    orderCard.appendChild(date);
+
+    // 会員番号（登録されている場合のみ表示）
+if (order.customerMemberNumber) {
+  const memberNumber = document.createElement("p");
+  memberNumber.textContent = `会員番号：${order.customerMemberNumber}`;
+  orderCard.appendChild(memberNumber);
+}
+
+    const items = document.createElement("div");
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach((product, index) => {
+        const productRow = document.createElement("div");
+
+        const productName = document.createElement("p");
+        productName.textContent =
+          `${product.name} × ${product.quantity}個`;
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "数量変更";
+
+        editButton.addEventListener("click", () => {
+          const input = prompt(
+            `${product.name}の新しい数量を入力してください。\n0を入力すると、この商品を注文から削除します。`,
+            product.quantity
+          );
+
+          if (input === null) return;
+
+          const quantity = Math.floor(Number(input));
+
+          if (!Number.isFinite(quantity) || quantity < 0 || quantity > 999) {
+            alert("0〜999の範囲で入力してください。");
+            return;
+          }
+
+          const currentOrders = getOrders();
+          const target = currentOrders.find(item => item.id === order.id);
+
+          if (!target || !Array.isArray(target.items)) return;
+
+          if (quantity === 0) {
+            target.items.splice(index, 1);
+          } else {
+            target.items[index].quantity = quantity;
+          }
+
+          if (target.items.length === 0) {
+            if (!confirm("商品がなくなります。この注文全体を削除しますか？")) {
+              return;
+            }
+
+            const updatedOrders = currentOrders.filter(
+              item => item.id !== order.id
+            );
+            writeStorage(ORDER_STORAGE_KEY, updatedOrders);
+          } else {
+            recalculateOrder(target);
+            writeStorage(ORDER_STORAGE_KEY, currentOrders);
+          }
+
+          renderHome();
+          renderMonthlyPage();
+          renderCustomerOrders(customerId, container);
+        });
+
+        productRow.append(productName, editButton);
+        items.appendChild(productRow);
+      });
+    }
+
+    const total = document.createElement("p");
+    total.textContent =
+      `合計：${order.count || 0}個 / ${Number(order.points || 0).toFixed(2)}pt`;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "この注文を削除";
+
+    deleteButton.addEventListener("click", () => {
+      if (!confirm("この注文を削除しますか？\n月度実績からも除外されます。")) {
+        return;
+      }
+
+      const updatedOrders = getOrders().filter(
+        item => item.id !== order.id
+      );
+
+      writeStorage(ORDER_STORAGE_KEY, updatedOrders);
+
+      renderHome();
+      renderMonthlyPage();
+      renderCustomerOrders(customerId, container);
+    });
+
+    orderCard.append(items, total, deleteButton);
+    container.appendChild(orderCard);
+  });
+}
+
+function recalculateOrder(order) {
+  order.count = order.items.reduce(
+    (sum, item) => sum + Number(item.quantity || 0), 0
+  );
+
+  order.quantity = order.count;
+
+  order.totalPrice = 0;
+  order.points = 0;
+
+  order.items.forEach(item => {
+    item.subtotal =
+      Number(item.unitPrice || 0) * Number(item.quantity || 0);
+
+    item.subtotalPoints =
+      Number(item.unitPoints || 0) * Number(item.quantity || 0);
+
+    order.totalPrice += item.subtotal;
+    order.points += item.subtotalPoints;
+  });
+}
+
+function addCustomer() {
+  const nameInput = document.getElementById("customer-name");
+  const rankInput = document.getElementById("customer-rank");
+  const phoneInput = document.getElementById("customer-phone");
+  const addressInput = document.getElementById("customer-address");
+  const numberInput = document.getElementById("customer-number");
+
+  const name = nameInput.value.trim();
+
+  if (!name) {
+    alert("お客様のお名前を入力してください。");
+    return;
+  }
+
+  customers.push({
+    id: Date.now().toString(),
+    name,
+    rank: rankInput.value,
+    phone: phoneInput.value.trim(),
+    address: addressInput.value.trim(),
+memberNumber: numberInput.value.trim(),
+createdAt: new Date().toISOString()
+  });
+
+saveCustomers();
+renderCustomers();
+renderOrderCustomerOptions();
+
+  nameInput.value = "";
+  phoneInput.value = "";
+  addressInput.value = "";
+numberInput.value = "";
+
+  alert("お客様を登録しました。");
+}
+
+
+function editCustomer(id) {
+  const customer = customers.find(item => item.id === id);
+  if (!customer) return;
+
+  const newName = prompt(
+    "お名前を変更してください。",
+    customer.name || ""
+  );
+  const newMemberNumber = prompt(
+  "会員番号を入力してください（一般購入の場合は空欄）",
+  customer.memberNumber || ""
+);
+
+if (newMemberNumber === null) return;
+  if (newName === null || !newName.trim()) return;
+
+  const validRanks = [
+    "ホワイト",
+    "イエロー",
+    "グリーン",
+    "アンバー",
+    "MIT Jr.",
+    "MIT",
+    "DM",
+    "RM"
+  ];
+
+  const newRank = prompt(
+    "ランクを入力してください。\nホワイト / イエロー / グリーン / アンバー / MIT Jr. / MIT / DM / RM",
+    customer.rank || "ホワイト"
+  );
+  if (newRank === null) return;
+
+  if (!validRanks.includes(newRank.trim())) {
+    alert("正しいランクを入力してください。");
+    return;
+  }
+
+  const newPhone = prompt(
+    "電話番号を変更してください。\n空欄にすると削除できます。",
+    customer.phone || ""
+  );
+  if (newPhone === null) return;
+
+  const newAddress = prompt(
+    "住所を変更してください。\n空欄にすると削除できます。",
+    customer.address || ""
+  );
+  if (newAddress === null) return;
+
+  customer.name = newName.trim();
+  customer.memberNumber = newMemberNumber.trim();
+  customer.rank = newRank.trim();
+  customer.phone = newPhone.trim();
+  customer.address = newAddress.trim();
+
+  saveCustomers();
+  renderCustomers();
+  renderOrderCustomerOptions();
+
+  alert("顧客情報を更新しました。");
+}
+
+
+function deleteCustomer(id) {
+  const customer = customers.find(item => item.id === id);
+  if (!customer) return;
+
+  if (!confirm(`${customer.name} さんを削除しますか？`)) {
+    return;
+  }
+
+  customers = customers.filter(item => item.id !== id);
+
+  saveCustomers();
+  renderCustomers();
+
+  alert("顧客を削除しました。");
+}
+
+document
+  .getElementById("add-customer-button")
+  ?.addEventListener("click", addCustomer);
+
+document
+  .getElementById("customer-search")
+  ?.addEventListener("input", renderCustomers);
+
+/* ========================================
+   10. 注文データの読み込み
+======================================== */
+
+function getOrders() {
+  const saved = readStorage(ORDER_STORAGE_KEY, []);
+  return Array.isArray(saved) ? saved : [];
+}
+
+function getOrderDate(order) {
+  const value = order.date || order.createdAt;
+
+  if (!value) return null;
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date;
+}
+
+function getOrderTotals(monthKey, closingDay) {
+  const range = getMonthDateRange(monthKey, closingDay);
+  const orders = getOrders();
+
+  let count = 0;
+  let points = 0;
+
+  orders.forEach(order => {
+    const date = getOrderDate(order);
+    if (!date) return;
+
+    if (date < range.start || date > range.end) return;
+
+    count += Number(order.count || order.quantity || 0);
+    points += Number(order.points || 0);
+  });
+
+  return {
+    count,
+    points
+  };
+}
+
+function getReportTotals(monthKey, reportDate, closingDay) {
+  const orders = getOrders();
+
+  const range = getMonthDateRange(monthKey, closingDay);
+
+  if (!reportDate) {
+    return { count: 0, points: 0 };
+  }
+
+  let count = 0;
+  let points = 0;
+
+  orders.forEach(order => {
+    const date = getOrderDate(order);
+    if (!date) return;
+
+    if (date < range.start || date > reportDate) return;
+
+    count += Number(order.count || order.quantity || 0);
+    points += Number(order.points || 0);
+  });
+
+  return { count, points };
+}
+
+/* ========================================
+   11. ホーム画面の表示
+======================================== */
+
+function renderHome() {
+  const monthKey = getTodayMonth();
+  const data = getMonthSettings(monthKey);
+  const closingDay = getValidMonthClosingDay(data);
+
+  const monthLabel = formatMonthLabel(monthKey);
+
+  const currentMonth = document.getElementById("current-month");
+  const reportMonth = document.getElementById("home-report-month");
+
+  if (currentMonth) currentMonth.textContent = monthLabel;
+  if (reportMonth) reportMonth.textContent = monthLabel;
+
+  const goalCount = Number(data.goalCount || 0);
+  const goalPoints = Number(data.goalPoints || 0);
+
+  const totals = getOrderTotals(monthKey, closingDay);
+
+  setText("goal-count", `${goalCount}個`);
+  setText("actual-count", `${totals.count}個`);
+  setText("goal-points", `${goalPoints}pt`);
+  setText("actual-points", `${totals.points.toFixed(2)}pt`);
+
+  const countRate = goalCount > 0
+    ? totals.count / goalCount * 100
+    : 0;
+
+  const pointsRate = goalPoints > 0
+    ? totals.points / goalPoints * 100
+    : 0;
+
+  setProgress("count-progress", "count-progress-label", countRate);
+  setProgress("points-progress", "points-progress-label", pointsRate);
+
+  renderReportPerformance(monthKey, data, closingDay);
+  renderNextReport(monthKey, data, closingDay);
+  renderRecentOrders();
+}
+
+function setText(id, value) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = value;
+}
+
+function setProgress(barId, labelId, rate) {
+  const bar = document.getElementById(barId);
+  const label = document.getElementById(labelId);
+
+  const displayRate = Math.min(100, Math.max(0, rate));
+
+  if (bar) {
+    bar.style.width = `${displayRate}%`;
+  }
+
+  if (label) {
+    label.textContent = `${rate.toFixed(1)}%`;
+  }
+}
+
+/* ========================================
+   12. 6回の集計実績
+======================================== */
+
+function renderReportPerformance(monthKey, data, closingDay) {
+  const tbody = document.getElementById("report-performance-list");
+  if (!tbody) return;
+
+  tbody.replaceChildren();
+
+  const reports = data.reports || [];
+  const reportDates = getReportDates(
+    monthKey,
+    reports,
+    closingDay
+  );
+
+  for (let i = 0; i < 6; i++) {
+    const report = reports[i] || {};
+    const date = reportDates[i];
+
+    const totals = getReportTotals(
+      monthKey,
+      date,
+      closingDay
+    );
+
+    const row = document.createElement("tr");
+
+    const values = [
+      `第${i + 1}回`,
+      date ? formatDate(date) : "未設定",
+      report.goal !== "" && report.goal != null
+        ? `${report.goal}個`
+        : "未設定",
+      `${totals.count}個`,
+      `${totals.points.toFixed(2)}pt`
+    ];
+
+    values.forEach(value => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+
+    tbody.appendChild(row);
+  }
+}
+
+/* ========================================
+   13. 次回集計予定
+======================================== */
+
+function renderNextReport(monthKey, data, closingDay) {
+  const element = document.getElementById("next-report");
+  if (!element) return;
+
+  const reports = data.reports || [];
+  const dates = getReportDates(monthKey, reports, closingDay);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let nextIndex = -1;
+
+  for (let i = 0; i < dates.length; i++) {
+    if (dates[i] && dates[i] >= today) {
+      nextIndex = i;
+      break;
+    }
+  }
+
+  if (nextIndex === -1) {
+    element.textContent = "今月の集計予定は終了しました。";
+    return;
+  }
+
+  const date = dates[nextIndex];
+
+  element.textContent =
+    `第${nextIndex + 1}回：${formatDate(date)}（予定）`;
+}
+
+/* ========================================
+   14. 最近の注文
+======================================== */
+
+function renderRecentOrders() {
+  const container = document.getElementById("recent-orders");
+  if (!container) return;
+
+  const orders = getOrders()
+    .slice()
+    .sort((a, b) => {
+      return new Date(b.date || b.createdAt) -
+        new Date(a.date || a.createdAt);
+    })
+    .slice(0, 5);
+
+  container.replaceChildren();
+
+  if (orders.length === 0) {
+    const message = document.createElement("p");
+    message.textContent = "まだ注文がありません。";
+    container.appendChild(message);
+    return;
+  }
+
+  orders.forEach(order => {
+    const item = document.createElement("div");
+    item.className = "recent-order-item";
+
+    const name = document.createElement("strong");
+    name.textContent = order.customerName || "お客様";
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      `${order.productName || "商品"} / ${order.count || order.quantity || 0}個`;
+
+    const points = document.createElement("p");
+    points.textContent = `${Number(order.points || 0).toFixed(2)}pt`;
+
+    item.append(name, detail, points);
+    container.appendChild(item);
+  });
+}
+
+/* ========================================
+   15. 月度別画面
+======================================== */
+
+let selectedMonth = getTodayMonth();
+
+function renderMonthlyPage() {
+  const monthLabel = document.getElementById("selected-month");
+  const container = document.getElementById("monthly-content");
+
+  if (!container) return;
+
+  if (monthLabel) {
+    monthLabel.textContent = formatMonthLabel(selectedMonth);
+  }
+
+  const data = getMonthSettings(selectedMonth);
+  const closingDay = getValidMonthClosingDay(data);
+
+  const range = getMonthDateRange(selectedMonth, closingDay);
+  const totals = getOrderTotals(selectedMonth, closingDay);
+
+  const reports = data.reports || [];
+  const reportDates = getReportDates(
+    selectedMonth,
+    reports,
+    closingDay
+  );
+
+  container.replaceChildren();
+
+  const summary = document.createElement("div");
+  summary.className = "monthly-summary";
+
+  const period = document.createElement("p");
+  period.textContent =
+    `対象期間：${formatDate(range.start)} ～ ${formatDate(range.end)}`;
+
+  const count = document.createElement("p");
+  count.textContent =
+    `販売個数：${totals.count}個 / 目標：${data.goalCount || 0}個`;
+
+  const points = document.createElement("p");
+  points.textContent =
+    `獲得ポイント：${totals.points.toFixed(2)}pt / 目標：${data.goalPoints || 0}pt`;
+
+  summary.append(period, count, points);
+  container.appendChild(summary);
+
+  const tableWrapper = document.createElement("div");
+  tableWrapper.className = "table-wrapper";
+
+  const table = document.createElement("table");
+  table.className = "performance-table";
+
+  const thead = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+
+  [
+    "集計回",
+    "集計日",
+    "目標個数",
+    "実績個数",
+    "獲得pt"
+  ].forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    headerRow.appendChild(th);
+  });
+
+  thead.appendChild(headerRow);
+
+  const tbody = document.createElement("tbody");
+
+  for (let i = 0; i < 6; i++) {
+    const report = reports[i] || {};
+    const date = reportDates[i];
+
+    const result = getReportTotals(
+      selectedMonth,
+      date,
+      closingDay
+    );
+
+    const row = document.createElement("tr");
+
+    [
+      `第${i + 1}回`,
+      date ? formatDate(date) : "未設定",
+      report.goal !== "" && report.goal != null
+        ? `${report.goal}個`
+        : "未設定",
+      `${result.count}個`,
+      `${result.points.toFixed(2)}pt`
+    ].forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      row.appendChild(td);
+    });
+
+    tbody.appendChild(row);
+  }
+
+  table.append(thead, tbody);
+  tableWrapper.appendChild(table);
+  container.appendChild(tableWrapper);
+}
+
+document.getElementById("prev-month")?.addEventListener("click", () => {
+  selectedMonth = addMonthsToKey(selectedMonth, -1);
+  renderMonthlyPage();
+});
+
+document.getElementById("next-month")?.addEventListener("click", () => {
+  selectedMonth = addMonthsToKey(selectedMonth, 1);
+  renderMonthlyPage();
+});
+
+/* ========================================
+   16. 月度設定の読み込み
+======================================== */
+
+function loadMonthlySettings() {
+  const monthInput = document.getElementById("setting-month");
+  if (!monthInput) return;
+
+  if (!monthInput.value) {
+    monthInput.value = getTodayMonth();
+  }
+
+  const month = monthInput.value;
+  const allSettings = getMonthlySettings();
+  const data = allSettings[month] || {};
+
+  const goalCountInput = document.getElementById("monthly-goal-count");
+  const goalPointsInput = document.getElementById("monthly-goal-points");
+  const closingSelect = document.getElementById("monthly-closing-day");
+
+  if (goalCountInput) {
+    goalCountInput.value = data.goalCount ?? "";
+  }
+
+  if (goalPointsInput) {
+    goalPointsInput.value = data.goalPoints ?? "";
+  }
+
+  if (closingSelect) {
+    const savedClosingDay = Number(data.closingDay);
+
+    const validClosingDay =
+      Number.isInteger(savedClosingDay) &&
+      savedClosingDay >= 19 &&
+      savedClosingDay <= 26;
+
+    closingSelect.value = String(
+      validClosingDay
+        ? savedClosingDay
+        : getClosingDay()
+    );
+  }
+
+  for (let i = 1; i <= 6; i++) {
+    const report = data.reports?.[i - 1] || {};
+
+    const dateInput = document.getElementById(`report-date-${i}`);
+    const goalInput = document.getElementById(`report-goal-${i}`);
+
+    if (dateInput) dateInput.value = report.date ?? "";
+    if (goalInput) goalInput.value = report.goal ?? "";
+  }
+
+  const message = document.getElementById("monthly-settings-message");
+
+  if (message) {
+    message.textContent = "";
+  }
+}
+
+/* ========================================
+   17. 月度設定の保存
+======================================== */
+
+function saveMonthlySettings() {
+  const month = document.getElementById("setting-month")?.value;
+
+  if (!month) {
+    alert("対象月度を選択してください。");
+    return;
+  }
+
+  const closingDay = Number(
+    document.getElementById("monthly-closing-day")?.value
+  );
+
+  if (
+    !Number.isInteger(closingDay) ||
+    closingDay < 19 ||
+    closingDay > 26
+  ) {
+    alert("締め日は19日〜26日の中から選択してください。");
+    return;
+  }
+
+  const goalCount = document.getElementById("monthly-goal-count").value;
+  const goalPoints = document.getElementById("monthly-goal-points").value;
+
+  const reports = [];
+
+  for (let i = 1; i <= 6; i++) {
+    const date = document.getElementById(`report-date-${i}`).value;
+    const goal = document.getElementById(`report-goal-${i}`).value;
+
+    if (date !== "") {
+      const day = Number(date);
+
+      if (
+        !Number.isInteger(day) ||
+        day < 1 ||
+        day > 31
+      ) {
+        alert(`第${i}回の集計日を正しく入力してください。`);
+        return;
+      }
+    }
+
+    reports.push({
+      date: date === "" ? "" : Number(date),
+      goal: goal === "" ? "" : Number(goal)
+    });
+  }
+
+  const allSettings = getMonthlySettings();
+
+  allSettings[month] = {
+    ...allSettings[month],
+    goalCount: goalCount === "" ? "" : Number(goalCount),
+    goalPoints: goalPoints === "" ? "" : Number(goalPoints),
+    closingDay,
+    reports
+  };
+
+  writeStorage(MONTHLY_SETTINGS_KEY, allSettings);
+  saveClosingDay(closingDay);
+
+  const message = document.getElementById("monthly-settings-message");
+
+  if (message) {
+    message.textContent = "✅ 月度設定を保存しました。";
+  }
+
+  // 現在の月度を更新
+  selectedMonth = getTodayMonth();
+
+  renderHome();
+  renderMonthlyPage();
+
+  alert("月度設定を保存しました！");
+}
+
+document
+  .getElementById("save-monthly-settings")
+  ?.addEventListener("click", saveMonthlySettings);
+
+document
+  .getElementById("setting-month")
+  ?.addEventListener("change", loadMonthlySettings);
+
+/* ========================================
+   18. 通知ボタン
+======================================== */
+
+document
+  .getElementById("notification-button")
+  ?.addEventListener("click", () => {
+    alert("現在、新しい通知はありません。");
+  });
+
+/* ========================================
+   19. 初期化
+======================================== */
+
+function initializeApp() {
+  applyTheme(settings.theme);
+  applyFontSize(settings.font);
+
+  loadCustomers();
+  renderCustomers();
+
+  selectedMonth = getTodayMonth();
+
+  const monthInput = document.getElementById("setting-month");
+
+  if (monthInput && !monthInput.value) {
+    monthInput.value = selectedMonth;
+  }
+
+  loadMonthlySettings();
+
+  renderHome();
+  renderMonthlyPage();
+
+  changePage("home");
+
+  console.log("ERINA BUSINESS APP 起動完了");
+}
+
+initializeApp();
+
+/* =====================================
+   ERINA 商品マスター自動連携
+===================================== */
+
+const PRODUCT_API_URL =
+  "https://erina-zoom.tomoya19980427goku.workers.dev/api/products";
+
+let erinaProducts = [];
+
+async function loadErinaProducts() {
+  const productList = document.getElementById("product-list");
+  const productCount = document.getElementById("product-count");
+
+  if (!productList) return;
+
+  productList.textContent = "商品情報を読み込んでいます…";
+
+  try {
+    const response = await fetch(
+      `${PRODUCT_API_URL}?_=${Date.now()}`,
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error("商品情報の取得に失敗しました");
+    }
+
+    const data = await response.json();
+
+    if (!data.success || !Array.isArray(data.products)) {
+      throw new Error("商品データの形式が正しくありません");
+    }
+
+    erinaProducts = data.products;
+
+    renderErinaProducts();
+
+    if (productCount) {
+      productCount.textContent =
+        `${erinaProducts.length}商品`;
+    }
+
+    console.log("商品マスター更新完了", erinaProducts);
+
+  } catch (error) {
+    console.error("商品マスター取得エラー:", error);
+
+    productList.textContent =
+      "商品情報を取得できませんでした。ページを再読み込みしてください。";
+  }
+}
+
+function renderErinaProducts() {
+  const productList = document.getElementById("product-list");
+  const searchInput = document.getElementById("product-search");
+  const categoryFilter = document.getElementById("product-category-filter");
+
+  if (!productList) return;
+
+  const keyword = searchInput?.value.trim().toLowerCase() || "";
+  const selectedCategory = categoryFilter?.value || "";
+
+  const customer = getCustomerRankForOrder();
+  const selectedRank = customer?.rank || "おすすめ";
+
+  const filteredProducts = erinaProducts.filter(product => {
+    const matchesKeyword =
+      (product.name || "").toLowerCase().includes(keyword);
+
+    const matchesCategory =
+      !selectedCategory || product.category === selectedCategory;
+
+    return matchesKeyword && matchesCategory;
+  });
+
+  productList.replaceChildren();
+
+  if (filteredProducts.length === 0) {
+    productList.textContent = "該当する商品がありません。";
+    return;
+  }
+
+  filteredProducts.forEach(product => {
+    const card = document.createElement("div");
+    card.className = "product-card";
+
+    // 商品画像
+if (product.image_url) {
+  const image = document.createElement("img");
+
+  image.src = product.image_url;
+  image.alt = product.name || "商品画像";
+  image.className = "product-image";
+  image.loading = "lazy";
+
+  image.onerror = () => {
+    image.remove();
+  };
+
+  card.appendChild(image);
+}
+
+    // 商品名
+    const name = document.createElement("h3");
+    name.textContent = product.name;
+
+    // カテゴリー
+    const category = document.createElement("p");
+    category.className = "product-category";
+    category.textContent = product.category || "";
+
+    // 選択中ランクの価格
+    const selectedPrice = getProductPrice(product, selectedRank);
+
+    const mainPrice = document.createElement("div");
+    mainPrice.className = "product-price";
+
+    if (selectedPrice) {
+      mainPrice.textContent =
+        `${selectedPrice.price.toLocaleString("ja-JP")}円`;
+
+      const points = document.createElement("p");
+      points.textContent = `${selectedPrice.points}pt`;
+      mainPrice.appendChild(points);
+    } else {
+      mainPrice.textContent = "価格未登録";
+    }
+
+    // 他ランクの価格詳細
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "他のランクの価格を見る";
+
+    const priceList = document.createElement("div");
+
+    if (Array.isArray(product.prices) && product.prices.length > 0) {
+      product.prices.forEach(price => {
+        const row = document.createElement("p");
+        row.textContent =
+          `${price.rank_name}：` +
+          `${Number(price.price).toLocaleString("ja-JP")}円 / ` +
+          `${price.points || 0}pt`;
+
+        priceList.appendChild(row);
+      });
+    } else {
+      priceList.textContent = "価格設定がありません。";
+    }
+
+    details.append(summary, priceList);
+
+    // 商品詳細リンク
+    card.append(name, category, mainPrice, details);
+
+    if (product.product_url) {
+      const link = document.createElement("a");
+      link.href = product.product_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "商品詳細を見る";
+      card.appendChild(link);
+    }
+
+    // 個数選択
+    const quantityArea = document.createElement("div");
+    quantityArea.className = "product-quantity";
+
+    const quantityLabel = document.createElement("label");
+    quantityLabel.textContent = "個数";
+
+    const quantityInput = document.createElement("input");
+    quantityInput.type = "number";
+    quantityInput.min = "1";
+    quantityInput.max = "999";
+    quantityInput.value = "1";
+    quantityInput.setAttribute("aria-label", `${product.name}の個数`);
+
+    quantityArea.append(quantityLabel, quantityInput);
+
+    // カート追加
+    const addButton = document.createElement("button");
+    addButton.type = "button";
+    addButton.className = "add-to-cart-button";
+    addButton.textContent = "＋ カートに追加";
+
+    addButton.addEventListener("click", () => {
+      const quantity = Math.floor(Number(quantityInput.value));
+
+      if (!Number.isFinite(quantity) || quantity < 1 || quantity > 999) {
+        alert("個数は1〜999の範囲で入力してください。");
+        return;
+      }
+
+      addProductToCart(product.id, quantity);
+      quantityInput.value = "1";
+    });
+
+    card.append(quantityArea, addButton);
+    productList.appendChild(card);
+  });
+}
+
+// 商品検索
+document.getElementById("product-search")
+  ?.addEventListener("input", renderErinaProducts);
+
+// カテゴリー絞り込み
+document.getElementById("product-category-filter")
+  ?.addEventListener("change", renderErinaProducts);
+
+// 初回読み込み
+loadErinaProducts();
+
+// 5分ごとに最新の商品情報を確認
+setInterval(loadErinaProducts, 5 * 60 * 1000);
+
+/* =====================================
+   20. 注文入力機能
+===================================== */
+
+let orderCart = [];
+
+function getCustomerRankForOrder() {
+  const customerSelect = document.getElementById("order-customer");
+  const rankSelect = document.getElementById("order-rank");
+
+  const customerId = customerSelect?.value || "";
+  const selectedRank = rankSelect?.value || "auto";
+
+  // 顧客情報を取得
+  let customer;
+
+  if (customerId) {
+    customer = customers.find(item => item.id === customerId);
+
+    if (!customer) return null;
+  }
+
+  // 顧客の登録ランク
+  const registeredRank = customer?.rank || "おすすめ";
+
+  // 今回の注文に適用するランク
+  const effectiveRank =
+    selectedRank === "auto"
+      ? registeredRank
+      : selectedRank;
+
+  return {
+  id: customer?.id || "",
+  name: customer?.name || "一般購入",
+  memberNumber: customer?.memberNumber || "",
+  rank: effectiveRank,
+  registeredRank: registeredRank
+};
+}
+
+function getProductPrice(product, rank) {
+  const prices = Array.isArray(product.prices) ? product.prices : [];
+
+  let targetRank = rank;
+
+  // MIT Jr.・MIT・DM・RMはアンバー価格を使用
+  if (["MIT Jr.", "MIT", "DM", "RM"].includes(rank)) {
+    targetRank = "アンバー";
+  }
+
+  let price = prices.find(item => item.rank_name === targetRank);
+
+  // 一般購入は「おすすめ」価格
+  if (rank === "おすすめ") {
+    price = prices.find(item =>
+      ["おすすめ", "一般", "一般購入"].includes(item.rank_name)
+    );
+  }
+
+  if (!price) return null;
+
+  return {
+    price: Number(price.price),
+    points: Number(price.points || 0)
+  };
+}
+
+function renderOrderCustomerOptions() {
+  const select = document.getElementById("order-customer");
+  if (!select) return;
+
+  const previousValue = select.value;
+
+  select.replaceChildren();
+
+  const generalOption = document.createElement("option");
+  generalOption.value = "";
+  generalOption.textContent = "一般購入（会員登録なし）";
+  select.appendChild(generalOption);
+
+  customers.forEach(customer => {
+    const option = document.createElement("option");
+    option.value = customer.id;
+    option.textContent = `${customer.name}（${customer.rank}）`;
+    select.appendChild(option);
+  });
+
+  if ([...select.options].some(option => option.value === previousValue)) {
+    select.value = previousValue;
+  }
+}
+
+function addProductToCart(productId, quantity = 1) {
+  const product = erinaProducts.find(item =>
+    String(item.id) === String(productId)
+  );
+
+  if (!product) return;
+
+  const customer = getCustomerRankForOrder();
+
+  if (!customer) {
+    alert("お客様を選び直してください。");
+    return;
+  }
+
+  const priceData = getProductPrice(product, customer.rank);
+
+  if (!priceData || !Number.isFinite(priceData.price)) {
+    alert(`${product.name} の${customer.rank}価格が登録されていません。`);
+    return;
+  }
+
+  const existing = orderCart.find(item =>
+    String(item.productId) === String(product.id)
+  );
+
+ if (existing) {
+  existing.quantity += quantity;
+} else {
+  orderCart.push({
+    productId: product.id,
+    name: product.name,
+    rank: customer.rank,
+    unitPrice: priceData.price,
+    unitPoints: priceData.points,
+    quantity: quantity
+  });
+}
+
+  renderOrderCart();
+}
+
+function renderOrderCart() {
+  const cart = document.getElementById("order-cart");
+  if (!cart) return;
+
+  cart.replaceChildren();
+
+  if (orderCart.length === 0) {
+    cart.textContent = "まだ商品が選択されていません。";
+  }
+
+  let totalCount = 0;
+  let totalPrice = 0;
+  let totalPoints = 0;
+
+  orderCart.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "cart-item";
+
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      `${item.unitPrice.toLocaleString("ja-JP")}円 / ${item.unitPoints}pt`;
+
+    const quantity = document.createElement("input");
+    quantity.type = "number";
+    quantity.min = "1";
+    quantity.max = "999";
+    quantity.value = item.quantity;
+    quantity.setAttribute("aria-label", `${item.name}の個数`);
+
+    quantity.addEventListener("change", () => {
+      const value = Math.floor(Number(quantity.value));
+
+      if (!Number.isFinite(value) || value < 1) {
+        orderCart.splice(index, 1);
+      } else {
+        item.quantity = Math.min(value, 999);
+      }
+
+      renderOrderCart();
+    });
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "削除";
+    removeButton.addEventListener("click", () => {
+      orderCart.splice(index, 1);
+      renderOrderCart();
+    });
+
+    row.append(name, detail, quantity, removeButton);
+    cart.appendChild(row);
+
+    totalCount += item.quantity;
+    totalPrice += item.unitPrice * item.quantity;
+    totalPoints += item.unitPoints * item.quantity;
+  });
+
+  document.getElementById("order-total-count").textContent =
+    `${totalCount}個`;
+
+  document.getElementById("order-total-price").textContent =
+    `${totalPrice.toLocaleString("ja-JP")}円`;
+
+  document.getElementById("order-total-points").textContent =
+    `${totalPoints.toFixed(2)}pt`;
+}
+
+function saveNewOrder() {
+  const customer = getCustomerRankForOrder();
+
+  if (!customer) {
+    alert("お客様を選択し直してください。");
+    return;
+  }
+
+  if (orderCart.length === 0) {
+    alert("商品をカートに追加してください。");
+    return;
+  }
+
+  const dateInput = document.getElementById("order-date");
+  const orderDate = dateInput.value;
+
+  if (!orderDate) {
+    alert("注文日を入力してください。");
+    return;
+  }
+
+  const items = orderCart.map(item => ({
+    productId: item.productId,
+    name: item.name,
+    rank: customer.rank,
+    unitPrice: item.unitPrice,
+    unitPoints: item.unitPoints,
+    quantity: item.quantity,
+    subtotal: item.unitPrice * item.quantity,
+    subtotalPoints: item.unitPoints * item.quantity
+  }));
+
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = items.reduce((sum, item) => sum + item.subtotal, 0);
+  const points = items.reduce((sum, item) => sum + item.subtotalPoints, 0);
+
+  const order = {
+  id: Date.now().toString(),
+  date: orderDate,
+  customerId: customer.id,
+  customerName: customer.name,
+  customerMemberNumber: customer.memberNumber || "",
+  rank: customer.rank,
+  items,
+    count,
+    quantity: count,
+    totalPrice,
+    points,
+    createdAt: new Date().toISOString()
+  };
+
+  const orders = getOrders();
+  orders.push(order);
+  writeStorage(ORDER_STORAGE_KEY, orders);
+
+  orderCart = [];
+  renderOrderCart();
+
+  document.getElementById("order-message").textContent =
+    "✅ 注文を保存しました。";
+
+  renderHome();
+  renderMonthlyPage();
+
+  alert("注文を保存しました！");
+}
+
+function setupOrderFeature() {
+  const dateInput = document.getElementById("order-date");
+
+  if (dateInput && !dateInput.value) {
+    const today = new Date();
+    const localDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0")
+    ].join("-");
+
+    dateInput.value = localDate;
+  }
+
+  renderOrderCustomerOptions();
+  renderOrderCart();
+
+  document.getElementById("order-customer")
+  ?.addEventListener("change", () => {
+    orderCart = [];
+    renderOrderCart();
+    renderErinaProducts();
+  });
+  // 注文ランク変更時
+document.getElementById("order-rank")
+?.addEventListener("change", () => {
+  orderCart = [];
+  renderOrderCart();
+  renderErinaProducts();
+});
+
+  document.getElementById("save-order-button")
+    ?.addEventListener("click", saveNewOrder);
+
+  renderErinaProducts();
+}
+
+
+// 顧客登録後も注文画面の選択肢を更新
+const originalAddCustomer = addCustomer;
+
+addCustomer = function() {
+  originalAddCustomer();
+  renderOrderCustomerOptions();
+};
+
+setupOrderFeature();
+// ========================================
+// ERINA BUSINESS - Supabase認証機能
+// ========================================
+
+async function setupSupabaseAuth() {
+  const supabase = window.supabaseClient;
+
+  if (!supabase) {
+    console.error("Supabaseに接続できません。");
+    return;
+  }
+
+  const emailInput = document.getElementById("auth-email");
+  const passwordInput = document.getElementById("auth-password");
+  const message = document.getElementById("auth-message");
+
+  const authArea = document.getElementById("auth-area");
+  const loggedInArea = document.getElementById("logged-in-area");
+  const loggedInEmail = document.getElementById("logged-in-email");
+
+  const showMessage = (text) => {
+    if (message) message.textContent = text;
+  };
+
+  const updateAuthDisplay = (user) => {
+    if (user) {
+      authArea.hidden = true;
+      loggedInArea.hidden = false;
+      loggedInEmail.textContent = user.email || "";
+    } else {
+      authArea.hidden = false;
+      loggedInArea.hidden = true;
+      loggedInEmail.textContent = "";
+    }
+  };
+
+  // ログイン
+  document.getElementById("login-button")
+    ?.addEventListener("click", async () => {
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!email || !password) {
+        showMessage("メールアドレスとパスワードを入力してください。");
+        return;
+      }
+
+      showMessage("ログインしています...");
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) {
+        showMessage("ログインできませんでした：" + error.message);
+        return;
+      }
+
+      updateAuthDisplay(data.user);
+      showMessage("ログインしました！");
+    });
+
+  // 新規登録
+  document.getElementById("signup-button")
+    ?.addEventListener("click", async () => {
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!email || !password) {
+        showMessage("メールアドレスとパスワードを入力してください。");
+        return;
+      }
+
+      if (password.length < 6) {
+        showMessage("パスワードは6文字以上にしてください。");
+        return;
+      }
+
+      showMessage("アカウントを登録しています...");
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password
+      });
+
+      if (error) {
+        showMessage("登録できませんでした：" + error.message);
+        return;
+      }
+
+      if (data.session) {
+        updateAuthDisplay(data.user);
+        showMessage("アカウントを登録しました！");
+      } else {
+        showMessage("確認メールを送りました。メール内のリンクを開いてください。");
+      }
+    });
+
+  // パスワード再設定
+  document.getElementById("reset-password-button")
+    ?.addEventListener("click", async () => {
+      const email = emailInput.value.trim();
+
+      if (!email) {
+        showMessage("メールアドレスを入力してください。");
+        return;
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email);
+
+      if (error) {
+        showMessage("送信できませんでした：" + error.message);
+        return;
+      }
+
+      showMessage("パスワード再設定メールを送信しました。");
+    });
+
+  // ログアウト
+  document.getElementById("logout-button")
+    ?.addEventListener("click", async () => {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        showMessage("ログアウトできませんでした：" + error.message);
+        return;
+      }
+
+      updateAuthDisplay(null);
+      showMessage("ログアウトしました。");
+    });
+
+  // 現在のログイン状態を確認
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error) {
+    showMessage("ログイン状態を確認できませんでした。");
+    return;
+  }
+
+  updateAuthDisplay(data.session?.user || null);
+
+  // ログイン状態の変化を監視
+  supabase.auth.onAuthStateChange((_event, session) => {
+    updateAuthDisplay(session?.user || null);
+  });
+}
+
+setupSupabaseAuth();

@@ -1,0 +1,826 @@
+
+/* =====================================
+   ERINA BUSINESS APP
+   デザイン基本設定
+===================================== */
+
+:root {
+  --primary: #2457a6;
+  --primary-light: #eaf1fc;
+  --background: #f4f6fa;
+  --surface: #ffffff;
+  --text: #263247;
+  --muted: #718096;
+  --border: #e1e7f0;
+  --success: #16a36a;
+  --shadow: 0 4px 18px rgba(30, 50, 80, 0.07);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0 0 85px;
+  background: var(--background);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  transition: background 0.2s, color 0.2s;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* =====================================
+   ヘッダー
+===================================== */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.header-logo {
+  display: flex;
+  flex-direction: column;
+}
+
+.header-logo strong {
+  color: var(--primary);
+  font-size: 20px;
+  letter-spacing: 0.5px;
+}
+
+.header-logo span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.header-actions button {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* =====================================
+   メイン画面
+===================================== */
+
+#main-content {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.page {
+  display: none;
+}
+
+.page.active {
+  display: block;
+}
+
+.page > h2 {
+  margin: 0 0 20px;
+  font-size: 25px;
+}
+
+/* =====================================
+   ウェルカムカード
+===================================== */
+
+.welcome-card {
+  padding: 25px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2457a6, #4f83d2);
+  box-shadow: var(--shadow);
+}
+
+.welcome-card h2 {
+  margin: 0 0 5px;
+  font-size: 24px;
+}
+
+.welcome-card p {
+  margin: 5px 0;
+  opacity: 0.95;
+}
+
+/* =====================================
+   共通カード
+===================================== */
+
+.content-card {
+  padding: 22px;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.content-card h3 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+
+.content-card h4 {
+  margin: 20px 0 10px;
+  font-size: 16px;
+}
+
+/* =====================================
+   ダッシュボード
+===================================== */
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  background: var(--primary-light);
+  border-radius: 12px;
+}
+
+.stat-card span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stat-card strong {
+  color: var(--primary);
+  font-size: 25px;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================
+   達成率バー
+===================================== */
+
+.progress-bar {
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--border);
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--success);
+  transition: width 0.3s;
+}
+
+#count-progress-label,
+#points-progress-label {
+  margin: 5px 0 15px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* =====================================
+   集計実績テーブル
+===================================== */
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.performance-table {
+  width: 100%;
+  min-width: 540px;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.performance-table th,
+.performance-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.performance-table th {
+  color: var(--muted);
+  background: var(--primary-light);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.performance-table td {
+  font-size: 14px;
+}
+
+.performance-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* =====================================
+   月度ナビゲーション
+===================================== */
+
+.month-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.month-navigation strong {
+  font-size: 20px;
+  text-align: center;
+}
+
+.month-navigation button {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* =====================================
+   月度別・集計表示
+===================================== */
+
+.monthly-summary {
+  padding: 18px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--primary-light);
+}
+
+.monthly-summary h3 {
+  margin-top: 0;
+}
+
+.report-setting {
+  display: grid;
+  grid-template-columns: 65px minmax(70px, 0.7fr) minmax(130px, 1.5fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-setting label {
+  font-weight: 600;
+}
+
+.report-setting input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* =====================================
+   フォーム
+===================================== */
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(36, 87, 166, 0.12);
+}
+
+/* =====================================
+   ボタン
+===================================== */
+
+.content-card button:not(.theme-option):not(.font-options button),
+#save-monthly-settings,
+#add-customer-button {
+  padding: 11px 17px;
+  color: #ffffff;
+  background: var(--primary);
+  border: none;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.content-card button:hover {
+  opacity: 0.9;
+}
+
+#monthly-settings-message {
+  margin-top: 12px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* =====================================
+   顧客一覧
+===================================== */
+
+.customer-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.customer-card:last-child {
+  border-bottom: none;
+}
+
+.customer-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.customer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.customer-actions button {
+  padding: 7px 12px !important;
+  font-size: 13px;
+}
+
+/* =====================================
+   商品一覧
+===================================== */
+
+#product-list {
+  margin-top: 15px;
+}
+
+#product-list > * {
+  margin-bottom: 12px;
+}
+
+/* =====================================
+   テーマ選択
+===================================== */
+
+.theme-options,
+.font-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.theme-option,
+.font-options button {
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.theme-option.active,
+.font-options button.active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* =====================================
+   下部ナビゲーション
+===================================== */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -3px 15px rgba(30, 50, 80, 0.06);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  font-size: 12px;
+}
+
+.nav-item span:first-child {
+  font-size: 21px;
+}
+
+.nav-item.active {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* =====================================
+   ダークテーマ
+===================================== */
+
+body[data-theme="dark"] {
+  --primary: #80aaff;
+  --primary-light: #26364f;
+  --background: #151b26;
+  --surface: #202a39;
+  --text: #edf2fa;
+  --muted: #aab6c7;
+  --border: #38465a;
+  --success: #45d49b;
+}
+
+/* =====================================
+   高級感テーマ
+===================================== */
+
+body[data-theme="luxury"] {
+  --primary: #a47b36;
+  --primary-light: #f5eddd;
+  --background: #f6f2ea;
+  --surface: #fffdf9;
+  --text: #393126;
+  --muted: #8b806f;
+  --border: #e6dccb;
+  --success: #688c62;
+}
+
+/* =====================================
+   ナチュラルテーマ
+===================================== */
+
+body[data-theme="natural"] {
+  --primary: #54866c;
+  --primary-light: #e9f2eb;
+  --background: #f2f6f0;
+  --surface: #ffffff;
+  --text: #30463a;
+  --muted: #7b9181;
+  --border: #dce8dd;
+  --success: #438b62;
+}
+
+/* =====================================
+   文字サイズ
+===================================== */
+
+body[data-font="small"] {
+  font-size: 14px;
+}
+
+body[data-font="normal"] {
+  font-size: 16px;
+}
+
+body[data-font="large"] {
+  font-size: 18px;
+}
+
+body[data-font="extra-large"] {
+  font-size: 20px;
+}
+
+body[data-font="large"] .stat-card strong,
+body[data-font="extra-large"] .stat-card strong {
+  font-size: 1.7em;
+}
+
+/* =====================================
+   タブレット
+===================================== */
+
+@media (max-width: 900px) {
+  #main-content {
+    padding: 18px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* =====================================
+   スマートフォン
+===================================== */
+
+@media (max-width: 650px) {
+  body {
+    padding-bottom: 80px;
+  }
+
+  .app-header {
+    padding: 12px 15px;
+  }
+
+  .header-logo strong {
+    font-size: 17px;
+  }
+
+  #main-content {
+    padding: 14px;
+  }
+
+  .page > h2 {
+    font-size: 22px;
+  }
+
+  .welcome-card {
+    padding: 20px;
+  }
+
+  .welcome-card h2 {
+    font-size: 21px;
+  }
+
+  .content-card {
+    padding: 16px;
+    border-radius: 13px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+
+  .stat-card {
+    padding: 15px;
+  }
+
+  .stat-card strong {
+    font-size: 21px;
+  }
+
+  .report-setting {
+    grid-template-columns: 48px minmax(55px, 0.65fr) minmax(105px, 1.35fr);
+    gap: 7px;
+  }
+
+  .report-setting input {
+    padding: 9px 7px;
+    font-size: 14px;
+  }
+
+  .month-navigation strong {
+    font-size: 16px;
+  }
+
+  .month-navigation button {
+    padding: 8px;
+    font-size: 13px;
+  }
+
+  .customer-card {
+    align-items: flex-start;
+  }
+
+  .customer-actions {
+    flex-direction: column;
+  }
+
+  .bottom-nav {
+    padding-top: 7px;
+  }
+
+  .nav-item {
+    font-size: 11px;
+  }
+
+  .nav-item span:first-child {
+    font-size: 20px;
+  }
+}
+
+/* =====================================
+   商品一覧・シンプルデザイン
+===================================== */
+
+#product-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+#product-list .product-card {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+#product-list .product-card h3 {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 17px;
+}
+
+#product-list .product-card p {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#product-list .product-price {
+  margin: 10px 0;
+  color: var(--primary);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+#product-list .product-image {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+#product-list details {
+  margin: 10px 0;
+  padding: 10px;
+  background: var(--background);
+  border-radius: 8px;
+}
+
+#product-list summary {
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#product-list .product-quantity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+#product-list .product-quantity input {
+  width: 75px;
+  text-align: center;
+}
+
+#product-list .add-to-cart-button {
+  width: 100%;
+  padding: 11px;
+  color: #fff;
+  background: var(--primary);
+  border: none;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+#product-list .add-to-cart-button:hover {
+  opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+  #product-list {
+    grid-template-columns: 1fr;
+  }
+}
+/* =====================================
+   ERINA BUSINESS - アカウント認証画面
+===================================== */
+
+#account-section {
+  max-width: 600px;
+}
+
+#auth-area {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+#auth-area .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#auth-area label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+#auth-area input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+#auth-area button,
+#logged-in-area button {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#auth-area button:hover,
+#logged-in-area button:hover {
+  opacity: 0.85;
+}
+
+#auth-area #reset-password-button {
+  background: var(--background);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+#logged-in-area {
+  margin-top: 16px;
+}
+
+#logged-in-area strong {
+  display: block;
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+
+#auth-message {
+  margin-top: 14px;
+  color: var(--primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
