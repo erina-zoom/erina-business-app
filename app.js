@@ -2339,6 +2339,7 @@ async function setupSupabaseAuth() {
   const authArea = document.getElementById("auth-area");
   const loggedInArea = document.getElementById("logged-in-area");
   const loggedInEmail = document.getElementById("logged-in-email");
+  const headerAccountStatus = document.getElementById("header-account-status");
 
   const showMessage = text => {
     if (message) message.textContent = text;
@@ -2349,10 +2350,18 @@ async function setupSupabaseAuth() {
       authArea.hidden = true;
       loggedInArea.hidden = false;
       loggedInEmail.textContent = user.email || "";
+      if (headerAccountStatus) {
+        headerAccountStatus.textContent = user.email || "ログイン中";
+        headerAccountStatus.title = user.email || "ログイン中";
+      }
     } else {
       authArea.hidden = false;
       loggedInArea.hidden = true;
       loggedInEmail.textContent = "";
+      if (headerAccountStatus) {
+        headerAccountStatus.textContent = "ゲスト";
+        headerAccountStatus.title = "ゲスト";
+      }
     }
   };
 
