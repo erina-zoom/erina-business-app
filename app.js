@@ -2339,7 +2339,10 @@ async function setupSupabaseAuth() {
   const authArea = document.getElementById("auth-area");
   const loggedInArea = document.getElementById("logged-in-area");
   const loggedInEmail = document.getElementById("logged-in-email");
-  const headerAccountStatus = document.getElementById("header-account-status");
+  // 新しいIDがない古いHTMLでも、ヘッダー左側の表示を更新できるようにする。
+  const headerAccountStatus =
+    document.getElementById("header-account-status") ||
+    document.querySelector(".header-actions > span:first-child");
 
   const showMessage = text => {
     if (message) message.textContent = text;
