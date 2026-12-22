@@ -16,13 +16,13 @@
   ],
   "icons": [
     {
-      "src": "./icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "./icons/erina-business.svg?v=erina-business-icon-20261223",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "./icons/icon-512.png?v=erina-business-icon-20261223",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
