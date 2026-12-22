@@ -3377,4 +3377,10 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+window.setInterval(() => {
+  if (navigator.onLine && activeUserId && isOfflineUserSession) {
+    syncOfflineChangesForCurrentUser();
+  }
+}, 15000);
+
 setupSupabaseAuth();
