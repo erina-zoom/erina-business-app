@@ -167,7 +167,7 @@ button {
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -470,11 +470,13 @@ select:focus {
   color: var(--muted);
   background: transparent;
   border: none;
-  font-size: 12px;
+  font-size: 10px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 
 .nav-item span:first-child {
-  font-size: 21px;
+  font-size: 18px;
 }
 
 .nav-item.active {
@@ -823,4 +825,81 @@ body[data-font="extra-large"] .stat-card strong {
   color: var(--primary);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* =====================================
+   アカウント専用ページ
+===================================== */
+
+#account-page #account-section {
+  max-width: 620px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#password-change-area {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+#password-change-area .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+#password-change-area label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+#password-change-area input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+#password-change-area button {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#password-change-area button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.account-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+
+#cloud-sync-status {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#cloud-sync-status[data-status="error"] {
+  color: #b42318;
 }
