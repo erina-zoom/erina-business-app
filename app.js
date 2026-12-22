@@ -1992,6 +1992,34 @@ async function setupSupabaseAuth() {
       }
     });
 
+  // 確認メール再送
+  document.getElementById("resend-confirmation-button")
+    ?.addEventListener("click", async () => {
+      const email = emailInput.value.trim();
+
+      if (!email) {
+        showMessage("メールアドレスを入力してください。");
+        return;
+      }
+
+      showMessage("確認メールを再送しています...");
+
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) {
+        showMessage("再送できませんでした：" + error.message);
+        return;
+      }
+
+      showMessage("確認メールを再送しました。最新のメールを確認してください。");
+    });
+
   // パスワード再設定
   document.getElementById("reset-password-button")
     ?.addEventListener("click", async () => {
