@@ -19,18 +19,419 @@ const CUSTOMER_STORAGE_KEY = "erinaDemoCustomers";
 const MONTHLY_SETTINGS_KEY = "erinaMonthlySettings";
 const CLOSING_DAY_KEY = "erinaClosingDay";
 const ORDER_STORAGE_KEY = "erinaDemoOrders";
+const LEGACY_MIGRATION_OWNER_KEY = "erinaCloudMigrationOwner";
 
-function readStorage(key, fallback) {
+let activeUserId = null;
+let cloudDataReady = false;
+let cloudSyncQueue = Promise.resolve();
+let cloudLoadPromise = null;
+let authLoadVersion = 0;
+let isHydratingCloudData = false;
+
+function storageKeyForUser(key, userId = activeUserId) {
+  return userId ? key + "::user:" + userId : key + "::guest";
+}
+
+function parseStorageValue(storageKey, fallback) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const raw = localStorage.getItem(storageKey);
+    if (raw === null) return fallback;
+    const value = JSON.parse(raw);
     return value ?? fallback;
   } catch (error) {
+    console.warn("ローカルデータを読み込めませんでした:", storageKey, error);
     return fallback;
   }
 }
 
+function readStorage(key, fallback) {
+  return parseStorageValue(storageKeyForUser(key), fallback);
+}
+
+function readLegacyStorage(key, fallback) {
+  return parseStorageValue(key, fallback);
+}
+
+function writeUserCache(userId, key, value) {
+  localStorage.setItem(storageKeyForUser(key, userId), JSON.stringify(value));
+}
+
+function setCloudSyncStatus(message, isError = false) {
+  const status = document.getElementById("cloud-sync-status");
+  if (!status) return;
+  status.textContent = message;
+  status.dataset.status = isError ? "error" : "ok";
+}
+
 function writeStorage(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(storageKeyForUser(key), JSON.stringify(value));
+  } catch (error) {
+    console.error("ローカル保存に失敗しました:", error);
+    setCloudSyncStatus("端末内への保存に失敗しました。空き容量を確認してください。", true);
+    return;
+  }
+
+  if (!activeUserId || !cloudDataReady || isHydratingCloudData) return;
+
+  const userId = activeUserId;
+  const snapshot = JSON.parse(JSON.stringify(value));
+
+  cloudSyncQueue = cloudSyncQueue
+    .catch(() => {})
+    .then(async () => {
+      if (!cloudDataReady || activeUserId !== userId) return;
+
+      const supabase = window.supabaseClient;
+      if (!supabase) throw new Error("Supabaseに接続できません。");
+
+      setCloudSyncStatus("クラウドに保存しています…");
+
+      if (key === CUSTOMER_STORAGE_KEY) {
+        await syncCustomersToCloud(supabase, userId, snapshot);
+      } else if (key === ORDER_STORAGE_KEY) {
+        await syncOrdersToCloud(supabase, userId, snapshot);
+      } else if (key === MONTHLY_SETTINGS_KEY) {
+        await syncMonthlySettingsToCloud(supabase, userId, snapshot);
+      } else if (key === SETTINGS_KEY || key === CLOSING_DAY_KEY) {
+        await syncPreferencesToCloud(supabase, userId);
+      }
+
+      if (activeUserId === userId) {
+        setCloudSyncStatus("✅ クラウドに保存しました。");
+      }
+    })
+    .catch(error => {
+      console.error("クラウド保存に失敗しました:", error);
+      if (activeUserId === userId) {
+        setCloudSyncStatus("⚠️ クラウド保存に失敗しました。通信状態を確認してください。", true);
+      }
+    });
+}
+
+function createRecordId() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
+    return window.crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const random = Math.random() * 16 | 0;
+    const value = char === "x" ? random : (random & 3 | 8);
+    return value.toString(16);
+  });
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+}
+
+function throwIfSupabaseError(result) {
+  if (result && result.error) throw result.error;
+  return result ? result.data : null;
+}
+
+async function syncCustomersToCloud(supabase, userId, rows) {
+  const existingResult = await supabase.from("customers").select("id").eq("user_id", userId);
+  const existing = throwIfSupabaseError(existingResult) || [];
+
+  const normalized = (Array.isArray(rows) ? rows : []).map(customer => ({
+    id: customer.id,
+    user_id: userId,
+    name: customer.name || "",
+    member_number: customer.memberNumber || customer.member_number || "",
+    rank: customer.rank || "",
+    phone: customer.phone || "",
+    address: customer.address || "",
+    created_at: customer.createdAt || customer.created_at || new Date().toISOString()
+  }));
+
+  const keepIds = new Set(normalized.map(customer => customer.id));
+  const removedIds = existing.map(row => row.id).filter(id => !keepIds.has(id));
+
+  if (normalized.length) {
+    throwIfSupabaseError(await supabase.from("customers").upsert(normalized, { onConflict: "id" }));
+  }
+
+  if (removedIds.length) {
+    throwIfSupabaseError(await supabase.from("orders")
+      .update({ customer_id: null }).eq("user_id", userId).in("customer_id", removedIds));
+    throwIfSupabaseError(await supabase.from("customers")
+      .delete().eq("user_id", userId).in("id", removedIds));
+  }
+}
+
+async function syncOrdersToCloud(supabase, userId, rows) {
+  const existingResult = await supabase.from("orders").select("id").eq("user_id", userId);
+  const existing = throwIfSupabaseError(existingResult) || [];
+
+  const normalized = (Array.isArray(rows) ? rows : []).map(order => ({
+    id: order.id,
+    user_id: userId,
+    customer_id: order.customerId || null,
+    customer_name: order.customerName || "",
+    customer_member_number: order.customerMemberNumber || "",
+    order_date: order.date || null,
+    rank: order.rank || "",
+    items: Array.isArray(order.items) ? order.items : [],
+    count: Number(order.count || order.quantity || 0),
+    total_price: Number(order.totalPrice || 0),
+    points: Number(order.points || 0),
+    created_at: order.createdAt || new Date().toISOString()
+  }));
+
+  const keepIds = new Set(normalized.map(order => order.id));
+  const removedIds = existing.map(row => row.id).filter(id => !keepIds.has(id));
+
+  if (normalized.length) {
+    throwIfSupabaseError(await supabase.from("orders").upsert(normalized, { onConflict: "id" }));
+  }
+
+  if (removedIds.length) {
+    throwIfSupabaseError(await supabase.from("orders")
+      .delete().eq("user_id", userId).in("id", removedIds));
+  }
+}
+
+async function syncMonthlySettingsToCloud(supabase, userId, allSettings) {
+  const rows = Object.entries(allSettings || {}).map(([monthKey, settings]) => ({
+    user_id: userId,
+    month_key: monthKey,
+    settings
+  }));
+  if (!rows.length) return;
+  throwIfSupabaseError(await supabase.from("monthly_settings")
+    .upsert(rows, { onConflict: "user_id,month_key" }));
+}
+
+async function syncPreferencesToCloud(supabase, userId) {
+  const preferences = {
+    settings: readStorage(SETTINGS_KEY, {}),
+    closingDay: getClosingDay()
+  };
+  throwIfSupabaseError(await supabase.from("user_preferences")
+    .upsert({ user_id: userId, preferences }, { onConflict: "user_id" }));
+}
+
+function customerFromCloud(row) {
+  return {
+    id: row.id,
+    name: row.name || "",
+    memberNumber: row.member_number || "",
+    rank: row.rank || "",
+    phone: row.phone || "",
+    address: row.address || "",
+    createdAt: row.created_at || new Date().toISOString()
+  };
+}
+
+function orderFromCloud(row) {
+  return {
+    id: row.id,
+    date: row.order_date || "",
+    customerId: row.customer_id || "",
+    customerName: row.customer_name || "一般購入",
+    customerMemberNumber: row.customer_member_number || "",
+    rank: row.rank || "",
+    items: Array.isArray(row.items) ? row.items : [],
+    count: Number(row.count || 0),
+    quantity: Number(row.count || 0),
+    totalPrice: Number(row.total_price || 0),
+    points: Number(row.points || 0),
+    createdAt: row.created_at || new Date().toISOString()
+  };
+}
+
+async function fetchUserCloudData(supabase, userId) {
+  const results = await Promise.all([
+    supabase.from("customers").select("*").eq("user_id", userId),
+    supabase.from("orders").select("*").eq("user_id", userId),
+    supabase.from("monthly_settings").select("*").eq("user_id", userId),
+    supabase.from("user_preferences").select("preferences").eq("user_id", userId).maybeSingle()
+  ]);
+
+  const customerRows = throwIfSupabaseError(results[0]) || [];
+  const orderRows = throwIfSupabaseError(results[1]) || [];
+  const monthlyRows = throwIfSupabaseError(results[2]) || [];
+  const preferencesRow = throwIfSupabaseError(results[3]);
+
+  const monthlySettings = {};
+  monthlyRows.forEach(row => {
+    monthlySettings[row.month_key] = row.settings || {};
+  });
+
+  return {
+    customers: customerRows.map(customerFromCloud),
+    orders: orderRows.map(orderFromCloud),
+    monthlySettings,
+    preferences: preferencesRow?.preferences || {}
+  };
+}
+
+async function migrateLegacyDataToUser(supabase, userId) {
+  const legacyCustomers = readLegacyStorage(CUSTOMER_STORAGE_KEY, []);
+  const legacyOrders = readLegacyStorage(ORDER_STORAGE_KEY, []);
+  const legacyMonthlySettings = readLegacyStorage(MONTHLY_SETTINGS_KEY, {});
+  const legacySettings = readLegacyStorage(SETTINGS_KEY, {
+    theme: APP_CONFIG.defaultTheme,
+    font: APP_CONFIG.defaultFont
+  });
+  const legacyClosingDay = Number(readLegacyStorage(CLOSING_DAY_KEY, APP_CONFIG.defaultClosingDay));
+
+  const customerIdMap = new Map();
+  const migratedCustomers = (Array.isArray(legacyCustomers) ? legacyCustomers : []).map(customer => {
+    const newId = isUuid(customer.id) ? customer.id : createRecordId();
+    customerIdMap.set(String(customer.id), newId);
+    return {
+      ...customer,
+      id: newId,
+      createdAt: customer.createdAt || new Date().toISOString()
+    };
+  });
+
+  const migratedOrders = (Array.isArray(legacyOrders) ? legacyOrders : []).map(order => ({
+    ...order,
+    id: isUuid(order.id) ? order.id : createRecordId(),
+    customerId: order.customerId ? (customerIdMap.get(String(order.customerId)) || "") : "",
+    customerName: order.customerName || "一般購入",
+    customerMemberNumber: order.customerMemberNumber || "",
+    createdAt: order.createdAt || new Date().toISOString()
+  }));
+
+  await syncCustomersToCloud(supabase, userId, migratedCustomers);
+  await syncOrdersToCloud(supabase, userId, migratedOrders);
+  await syncMonthlySettingsToCloud(supabase, userId, legacyMonthlySettings);
+
+  const preferences = {
+    settings: legacySettings || { theme: APP_CONFIG.defaultTheme, font: APP_CONFIG.defaultFont },
+    closingDay: Number.isInteger(legacyClosingDay) && legacyClosingDay >= 19 && legacyClosingDay <= 26
+      ? legacyClosingDay
+      : APP_CONFIG.defaultClosingDay
+  };
+  throwIfSupabaseError(await supabase.from("user_preferences")
+    .upsert({ user_id: userId, preferences }, { onConflict: "user_id" }));
+
+  return {
+    customers: migratedCustomers,
+    orders: migratedOrders,
+    monthlySettings: legacyMonthlySettings || {},
+    preferences
+  };
+}
+
+function cacheCloudDataForUser(userId, cloudData) {
+  writeUserCache(userId, CUSTOMER_STORAGE_KEY, cloudData.customers);
+  writeUserCache(userId, ORDER_STORAGE_KEY, cloudData.orders);
+  writeUserCache(userId, MONTHLY_SETTINGS_KEY, cloudData.monthlySettings);
+  writeUserCache(userId, SETTINGS_KEY, cloudData.preferences.settings || {});
+  writeUserCache(userId, CLOSING_DAY_KEY, cloudData.preferences.closingDay || APP_CONFIG.defaultClosingDay);
+}
+
+async function loadAndActivateUserData(user, version) {
+  const supabase = window.supabaseClient;
+  if (!supabase) throw new Error("Supabaseに接続できません。");
+
+  setCloudSyncStatus("アカウント専用データを読み込んでいます…");
+  let cloudData = await fetchUserCloudData(supabase, user.id);
+  if (version !== authLoadVersion || activeUserId !== user.id) return;
+
+  const migrationOwner = localStorage.getItem(LEGACY_MIGRATION_OWNER_KEY);
+  const cloudIsEmpty =
+    cloudData.customers.length === 0 &&
+    cloudData.orders.length === 0 &&
+    Object.keys(cloudData.monthlySettings).length === 0 &&
+    Object.keys(cloudData.preferences || {}).length === 0;
+
+  if (!migrationOwner && cloudIsEmpty) {
+    cloudData = await migrateLegacyDataToUser(supabase, user.id);
+    localStorage.setItem(LEGACY_MIGRATION_OWNER_KEY, user.id);
+  } else if (!migrationOwner) {
+    // 既にクラウドにデータがある場合、古い端末データを別ユーザーへ混ぜない。
+    localStorage.setItem(LEGACY_MIGRATION_OWNER_KEY, user.id);
+  }
+
+  if (version !== authLoadVersion || activeUserId !== user.id) return;
+
+  isHydratingCloudData = true;
+  cacheCloudDataForUser(user.id, cloudData);
+  customers = cloudData.customers;
+  settings = {
+    theme: APP_CONFIG.defaultTheme,
+    font: APP_CONFIG.defaultFont,
+    ...(cloudData.preferences.settings || {})
+  };
+
+  applyTheme(settings.theme);
+  applyFontSize(settings.font);
+  saveClosingDay(Number(cloudData.preferences.closingDay) || APP_CONFIG.defaultClosingDay);
+
+  selectedMonth = getTodayMonth();
+  const monthInput = document.getElementById("setting-month");
+  if (monthInput) monthInput.value = selectedMonth;
+
+  isHydratingCloudData = false;
+  cloudDataReady = true;
+
+  renderCustomers();
+  renderOrderCustomerOptions();
+  loadMonthlySettings();
+  renderHome();
+  renderMonthlyPage();
+  setCloudSyncStatus("✅ このアカウント専用のクラウドデータを読み込みました。");
+}
+
+async function activateUserSession(user) {
+  if (!user) return;
+  if (activeUserId === user.id && cloudDataReady) return;
+  if (activeUserId === user.id && cloudLoadPromise) return cloudLoadPromise;
+
+  authLoadVersion += 1;
+  const version = authLoadVersion;
+  activeUserId = user.id;
+  cloudDataReady = false;
+  cloudLoadPromise = loadAndActivateUserData(user, version);
+
+  try {
+    await cloudLoadPromise;
+  } catch (error) {
+    console.error("ユーザーデータの読み込みに失敗しました:", error);
+    if (activeUserId === user.id) {
+      customers = [];
+      cloudDataReady = false;
+      renderCustomers();
+      renderHome();
+      renderMonthlyPage();
+      setCloudSyncStatus("⚠️ クラウドデータを読み込めませんでした。Supabaseのテーブル設定を確認してください。", true);
+    }
+    throw error;
+  } finally {
+    cloudLoadPromise = null;
+  }
+}
+
+function deactivateUserSession() {
+  authLoadVersion += 1;
+  activeUserId = null;
+  cloudDataReady = false;
+  cloudLoadPromise = null;
+  customers = [];
+  settings = {
+    theme: APP_CONFIG.defaultTheme,
+    font: APP_CONFIG.defaultFont,
+    ...readStorage(SETTINGS_KEY, {})
+  };
+
+  isHydratingCloudData = true;
+  applyTheme(settings.theme);
+  applyFontSize(settings.font);
+  isHydratingCloudData = false;
+
+  loadCustomers();
+  selectedMonth = getTodayMonth();
+  renderCustomers();
+  renderOrderCustomerOptions();
+  loadMonthlySettings();
+  renderHome();
+  renderMonthlyPage();
+  setCloudSyncStatus("ゲスト利用中：この端末内だけに保存されます。");
 }
 
 /* ========================================
@@ -52,7 +453,7 @@ function saveSettings() {
 ======================================== */
 
 function getClosingDay() {
-  const value = Number(localStorage.getItem(CLOSING_DAY_KEY));
+  const value = Number(readStorage(CLOSING_DAY_KEY, APP_CONFIG.defaultClosingDay));
 
   if (
     Number.isInteger(value) &&
@@ -76,7 +477,7 @@ function saveClosingDay(day) {
     return false;
   }
 
-  localStorage.setItem(CLOSING_DAY_KEY, String(value));
+  writeStorage(CLOSING_DAY_KEY, value);
   return true;
 }
 
@@ -680,7 +1081,7 @@ function addCustomer() {
   }
 
   customers.push({
-    id: Date.now().toString(),
+    id: createRecordId(),
     name,
     rank: rankInput.value,
     phone: phoneInput.value.trim(),
