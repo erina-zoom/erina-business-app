@@ -295,6 +295,15 @@ async function migrateLegacyDataToUser(supabase, userId) {
   const legacyClosingDay = Number(
     readLegacyStorage(CLOSING_DAY_KEY, parseStorageValue(storageKeyForUser(CLOSING_DAY_KEY, null), APP_CONFIG.defaultClosingDay))
   );
+  const legacyProductConditionsValue = readLegacyStorage(PRODUCT_CONDITIONS_STORAGE_KEY, null);
+  const guestProductConditionsValue = parseStorageValue(
+    storageKeyForUser(PRODUCT_CONDITIONS_STORAGE_KEY, null),
+    {}
+  );
+  const legacyProductConditions =
+    legacyProductConditionsValue && Object.keys(legacyProductConditionsValue).length
+      ? legacyProductConditionsValue
+      : guestProductConditionsValue;
 
   const customerIdMap = new Map();
   const migratedCustomers = (Array.isArray(legacyCustomers) ? legacyCustomers : []).map(customer => {
@@ -324,7 +333,8 @@ async function migrateLegacyDataToUser(supabase, userId) {
     settings: legacySettings || { theme: APP_CONFIG.defaultTheme, font: APP_CONFIG.defaultFont },
     closingDay: Number.isInteger(legacyClosingDay) && legacyClosingDay >= 19 && legacyClosingDay <= 26
       ? legacyClosingDay
-      : APP_CONFIG.defaultClosingDay
+      : APP_CONFIG.defaultClosingDay,
+    productConditions: legacyProductConditions || {}
   };
   throwIfSupabaseError(await supabase.from("user_preferences")
     .upsert({ user_id: userId, preferences }, { onConflict: "user_id" }));
