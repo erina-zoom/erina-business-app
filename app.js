@@ -2306,16 +2306,15 @@ async function setupSupabaseAuth() {
   const emailInput = document.getElementById("auth-email");
   const passwordInput = document.getElementById("auth-password");
   const message = document.getElementById("auth-message");
-
   const authArea = document.getElementById("auth-area");
   const loggedInArea = document.getElementById("logged-in-area");
   const loggedInEmail = document.getElementById("logged-in-email");
 
-  const showMessage = (text) => {
+  const showMessage = text => {
     if (message) message.textContent = text;
   };
 
-  const updateAuthDisplay = (user) => {
+  const updateAuthDisplay = user => {
     if (user) {
       authArea.hidden = true;
       loggedInArea.hidden = false;
@@ -2327,7 +2326,6 @@ async function setupSupabaseAuth() {
     }
   };
 
-  // ログイン
   document.getElementById("login-button")
     ?.addEventListener("click", async () => {
       const email = emailInput.value.trim();
@@ -2338,12 +2336,8 @@ async function setupSupabaseAuth() {
         return;
       }
 
-      showMessage("ログインしています...");
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-      });
+      showMessage("ログインしています…");
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
       if (error) {
         showMessage("ログインできませんでした：" + error.message);
@@ -2351,10 +2345,14 @@ async function setupSupabaseAuth() {
       }
 
       updateAuthDisplay(data.user);
-      showMessage("ログインしました！");
+      try {
+        await activateUserSession(data.user);
+        showMessage("ログインしました。アカウント専用データを読み込みました。");
+      } catch (loadError) {
+        showMessage("ログインはできましたが、クラウドデータを読み込めませんでした。管理画面の設定を確認してください。");
+      }
     });
 
-  // 新規登録
   document.getElementById("signup-button")
     ?.addEventListener("click", async () => {
       const email = emailInput.value.trim();
@@ -2370,80 +2368,65 @@ async function setupSupabaseAuth() {
         return;
       }
 
-      showMessage("アカウントを登録しています...");
-
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: window.location.origin + window.location.pathname
-        }
-      });
+      showMessage("アカウントを登録しています…");
+      const { data, error } = await supabase.auth.signUp({ email, password });
 
       if (error) {
         showMessage("登録できませんでした：" + error.message);
         return;
       }
 
-      if (data.session) {
+      if (data.session && data.user) {
         updateAuthDisplay(data.user);
-        showMessage("アカウントを登録しました！");
+        try {
+          await activateUserSession(data.user);
+          showMessage("✅ アカウント登録と専用データの準備が完了しました。");
+        } catch (loadError) {
+          showMessage("アカウントは登録されましたが、データの準備に失敗しました。Supabaseのテーブル設定を確認してください。");
+        }
       } else {
-        showMessage("確認メールを送りました。メール内のリンクを開いてください。");
+        showMessage("登録は受け付けられましたが、ログイン状態になりませんでした。SupabaseのConfirm email設定がOFFか確認してください。");
       }
     });
 
-  // 確認メール再送
+  // メール確認OFFの通常運用では不要だが、既存ボタンとの互換性のため残す。
   document.getElementById("resend-confirmation-button")
     ?.addEventListener("click", async () => {
       const email = emailInput.value.trim();
-
       if (!email) {
         showMessage("メールアドレスを入力してください。");
         return;
       }
 
-      showMessage("確認メールを再送しています...");
-
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email,
-        options: {
-          emailRedirectTo: window.location.origin + window.location.pathname
-        }
-      });
-
+      showMessage("確認メールを再送しています…");
+      const { error } = await supabase.auth.resend({ type: "signup", email });
       if (error) {
         showMessage("再送できませんでした：" + error.message);
         return;
       }
-
-      showMessage("確認メールを再送しました。最新のメールを確認してください。");
+      showMessage("確認メールを再送しました。");
     });
 
-  // パスワード再設定
   document.getElementById("reset-password-button")
     ?.addEventListener("click", async () => {
       const email = emailInput.value.trim();
-
       if (!email) {
         showMessage("メールアドレスを入力してください。");
         return;
       }
 
       const { error } = await supabase.auth.resetPasswordForEmail(email);
-
       if (error) {
         showMessage("送信できませんでした：" + error.message);
         return;
       }
-
       showMessage("パスワード再設定メールを送信しました。");
     });
 
-  // ログアウト
   document.getElementById("logout-button")
     ?.addEventListener("click", async () => {
+      showMessage("保存中のデータを確認しています…");
+      await cloudSyncQueue.catch(() => {});
       const { error } = await supabase.auth.signOut();
 
       if (error) {
@@ -2451,24 +2434,45 @@ async function setupSupabaseAuth() {
         return;
       }
 
+      deactivateUserSession();
       updateAuthDisplay(null);
-      showMessage("ログアウトしました。");
+      showMessage("ログアウトしました。アカウントデータは他のユーザーから分離されています。");
     });
 
-  // 現在のログイン状態を確認
-  const { data, error } = await supabase.auth.getSession();
+  supabase.auth.onAuthStateChange((_event, session) => {
+    // Supabaseの認証コールバック中にDB通信を直接行わない。
+    setTimeout(async () => {
+      if (session?.user) {
+        updateAuthDisplay(session.user);
+        try {
+          await activateUserSession(session.user);
+        } catch (error) {
+          showMessage("クラウドデータを読み込めませんでした。");
+        }
+      } else if (activeUserId) {
+        deactivateUserSession();
+        updateAuthDisplay(null);
+      }
+    }, 0);
+  });
 
+  const { data, error } = await supabase.auth.getSession();
   if (error) {
     showMessage("ログイン状態を確認できませんでした。");
     return;
   }
 
-  updateAuthDisplay(data.session?.user || null);
-
-  // ログイン状態の変化を監視
-  supabase.auth.onAuthStateChange((_event, session) => {
-    updateAuthDisplay(session?.user || null);
-  });
+  if (data.session?.user) {
+    updateAuthDisplay(data.session.user);
+    try {
+      await activateUserSession(data.session.user);
+    } catch (loadError) {
+      showMessage("クラウドデータを読み込めませんでした。");
+    }
+  } else {
+    updateAuthDisplay(null);
+    deactivateUserSession();
+  }
 }
 
 setupSupabaseAuth();
