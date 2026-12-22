@@ -517,10 +517,17 @@
 
       </section>
 
-      <!-- アカウント -->
-<section class="content-card" id="account-section">
 
-  <h3>アカウント</h3>
+
+
+    <!-- =========================
+         アカウント
+    ========================== -->
+    <section id="account-page" class="page">
+      <h2>アカウント</h2>
+      <section class="content-card" id="account-section">
+
+  <h3>ログイン・アカウント管理</h3>
 
   <div id="auth-area">
 
@@ -552,19 +559,24 @@
       新規アカウント登録
     </button>
 
-    <button type="button" id="resend-confirmation-button">
-      確認メールを再送
-    </button>
-
-    <button type="button" id="reset-password-button">
-      パスワードを忘れた場合
-    </button>
-
   </div>
 
   <div id="logged-in-area" hidden>
     <p>ログイン中：</p>
     <strong id="logged-in-email"></strong>
+    <div id="password-change-area" class="password-change-area">
+      <h4>パスワード変更</h4>
+      <div class="form-group">
+        <label for="new-account-password">新しいパスワード</label>
+        <input type="password" id="new-account-password" autocomplete="new-password" minlength="6" placeholder="6文字以上">
+      </div>
+      <div class="form-group">
+        <label for="confirm-account-password">新しいパスワード（確認）</label>
+        <input type="password" id="confirm-account-password" autocomplete="new-password" minlength="6" placeholder="もう一度入力">
+      </div>
+      <button type="button" id="change-account-password-button">パスワードを変更</button>
+      <p class="account-help">パスワードを忘れてログインできない場合は、管理者へ連絡してください。</p>
+    </div>
     <button type="button" id="logout-button">
       ログアウト
     </button>
@@ -574,9 +586,7 @@
   <p id="auth-message"></p>
 
 </section>
-
     </section>
-
   </main>
 
 
@@ -608,6 +618,11 @@
     <button type="button" class="nav-item" data-page="settings">
       <span>⚙️</span>
       <span>設定</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="account">
+      <span>👤</span>
+      <span>アカウント</span>
     </button>
 
   </nav>
