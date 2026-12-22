@@ -2356,6 +2356,54 @@ async function setupSupabaseAuth() {
     }
   };
 
+
+  // ログイン中のパスワード変更（メール送信サービス不要）
+  document.getElementById("change-account-password-button")
+    ?.addEventListener("click", async () => {
+      const newPasswordInput = document.getElementById("new-account-password");
+      const confirmPasswordInput = document.getElementById("confirm-account-password");
+      const newPassword = newPasswordInput?.value || "";
+      const confirmPassword = confirmPasswordInput?.value || "";
+
+      if (!activeUserId) {
+        showMessage("パスワード変更にはログインが必要です。");
+        return;
+      }
+
+      if (newPassword.length < 6) {
+        showMessage("新しいパスワードは6文字以上にしてください。");
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        showMessage("新しいパスワードが一致しません。");
+        return;
+      }
+
+      const button = document.getElementById("change-account-password-button");
+      if (button) {
+        button.disabled = true;
+        button.textContent = "変更しています…";
+      }
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = "パスワードを変更";
+      }
+
+      if (error) {
+        showMessage("パスワードを変更できませんでした：" + error.message);
+        return;
+      }
+
+      newPasswordInput.value = "";
+      confirmPasswordInput.value = "";
+      showMessage("✅ パスワードを変更しました。次回から新しいパスワードでログインできます。");
+    });
+
+
   document.getElementById("login-button")
     ?.addEventListener("click", async () => {
       const email = emailInput.value.trim();
@@ -2419,39 +2467,7 @@ async function setupSupabaseAuth() {
       }
     });
 
-  // メール確認OFFの通常運用では不要だが、既存ボタンとの互換性のため残す。
-  document.getElementById("resend-confirmation-button")
-    ?.addEventListener("click", async () => {
-      const email = emailInput.value.trim();
-      if (!email) {
-        showMessage("メールアドレスを入力してください。");
-        return;
-      }
-
-      showMessage("確認メールを再送しています…");
-      const { error } = await supabase.auth.resend({ type: "signup", email });
-      if (error) {
-        showMessage("再送できませんでした：" + error.message);
-        return;
-      }
-      showMessage("確認メールを再送しました。");
-    });
-
-  document.getElementById("reset-password-button")
-    ?.addEventListener("click", async () => {
-      const email = emailInput.value.trim();
-      if (!email) {
-        showMessage("メールアドレスを入力してください。");
-        return;
-      }
-
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
-      if (error) {
-        showMessage("送信できませんでした：" + error.message);
-        return;
-      }
-      showMessage("パスワード再設定メールを送信しました。");
-    });
+  // パスワードを忘れた場合は、メール送信サービスを使わない運用のため管理者へ連絡してください。
 
   document.getElementById("logout-button")
     ?.addEventListener("click", async () => {
