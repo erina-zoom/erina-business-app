@@ -28,6 +28,7 @@ let cloudSyncQueue = Promise.resolve();
 let cloudLoadPromise = null;
 let authLoadVersion = 0;
 let isHydratingCloudData = false;
+let isOfflineUserSession = false;
 let productConditions = {};
 
 function storageKeyForUser(key, userId = activeUserId) {
@@ -71,6 +72,11 @@ function writeStorage(key, value) {
   } catch (error) {
     console.error("ローカル保存に失敗しました:", error);
     setCloudSyncStatus("端末内への保存に失敗しました。空き容量を確認してください。", true);
+    return;
+  }
+
+  if (activeUserId && isOfflineUserSession) {
+    setCloudSyncStatus("⚠️ オフライン中：変更はこの端末に保存されます。クラウド同期にはオンライン接続が必要です。", true);
     return;
   }
 
@@ -356,12 +362,73 @@ function cacheCloudDataForUser(userId, cloudData) {
   writeUserCache(userId, PRODUCT_CONDITIONS_STORAGE_KEY, cloudData.preferences.productConditions || {});
 }
 
+function loadOfflineUserCache(user, loadError) {
+  const cacheKeys = [
+    CUSTOMER_STORAGE_KEY,
+    ORDER_STORAGE_KEY,
+    MONTHLY_SETTINGS_KEY,
+    SETTINGS_KEY,
+    CLOSING_DAY_KEY,
+    PRODUCT_CONDITIONS_STORAGE_KEY
+  ];
+  const hasCachedData = cacheKeys.some(key =>
+    localStorage.getItem(storageKeyForUser(key, user.id)) !== null
+  );
+
+  if (!hasCachedData) return false;
+
+  isHydratingCloudData = true;
+  customers = readStorage(CUSTOMER_STORAGE_KEY, []);
+  if (!Array.isArray(customers)) customers = [];
+  productConditions = readStorage(PRODUCT_CONDITIONS_STORAGE_KEY, {});
+  settings = {
+    theme: APP_CONFIG.defaultTheme,
+    font: APP_CONFIG.defaultFont,
+    ...readStorage(SETTINGS_KEY, {})
+  };
+
+  applyTheme(settings.theme);
+  applyFontSize(settings.font);
+  saveClosingDay(Number(readStorage(CLOSING_DAY_KEY, APP_CONFIG.defaultClosingDay)) || APP_CONFIG.defaultClosingDay);
+
+  selectedMonth = getTodayMonth();
+  const monthInput = document.getElementById("setting-month");
+  if (monthInput) monthInput.value = selectedMonth;
+
+  isHydratingCloudData = false;
+  cloudDataReady = false;
+  isOfflineUserSession = true;
+
+  renderCustomers();
+  renderOrderCustomerOptions();
+  loadMonthlySettings();
+  renderHome();
+  renderMonthlyPage();
+  populateProductConditionProducts();
+  renderProductConditionEditor();
+  renderErinaProducts();
+
+  setCloudSyncStatus(
+    "⚠️ オフライン中：前回このアカウントで同期したデータを表示しています。変更は端末内のみで、クラウドには保存されません。",
+    true
+  );
+  console.warn("クラウドに接続できないため、アカウント専用の端末内キャッシュを表示します。", loadError);
+  return true;
+}
+
 async function loadAndActivateUserData(user, version) {
   const supabase = window.supabaseClient;
   if (!supabase) throw new Error("Supabaseに接続できません。");
 
   setCloudSyncStatus("アカウント専用データを読み込んでいます…");
-  let cloudData = await fetchUserCloudData(supabase, user.id);
+  let cloudData;
+  try {
+    cloudData = await fetchUserCloudData(supabase, user.id);
+  } catch (fetchError) {
+    if (version !== authLoadVersion || activeUserId !== user.id) return;
+    if (loadOfflineUserCache(user, fetchError)) return;
+    throw fetchError;
+  }
   if (version !== authLoadVersion || activeUserId !== user.id) return;
 
   const migrationOwner = localStorage.getItem(LEGACY_MIGRATION_OWNER_KEY);
@@ -382,6 +449,7 @@ async function loadAndActivateUserData(user, version) {
   if (version !== authLoadVersion || activeUserId !== user.id) return;
 
   isHydratingCloudData = true;
+  isOfflineUserSession = false;
   cacheCloudDataForUser(user.id, cloudData);
   customers = cloudData.customers;
   productConditions = cloudData.preferences.productConditions || {};
@@ -446,6 +514,7 @@ function deactivateUserSession() {
   authLoadVersion += 1;
   activeUserId = null;
   cloudDataReady = false;
+  isOfflineUserSession = false;
   cloudLoadPromise = null;
   customers = [];
   productConditions = readStorage(PRODUCT_CONDITIONS_STORAGE_KEY, {});
@@ -2359,6 +2428,17 @@ function getCustomerRankForOrder() {
 function getProductPrice(product, rank) {
   const prices = Array.isArray(product.prices) ? product.prices : [];
 
+  // 一般購入はホワイト価格 + 1,000円（ポイントはホワイトと同じ）
+  if (rank === "おすすめ" || rank === "一般購入") {
+    const whitePrice = prices.find(item => item.rank_name === "ホワイト");
+    if (!whitePrice) return null;
+
+    return {
+      price: Number(whitePrice.price) + 1000,
+      points: Number(whitePrice.points || 0)
+    };
+  }
+
   let targetRank = rank;
 
   // MIT Jr.・MIT・DM・RMはアンバー価格を使用
@@ -2366,15 +2446,7 @@ function getProductPrice(product, rank) {
     targetRank = "アンバー";
   }
 
-  let price = prices.find(item => item.rank_name === targetRank);
-
-  // 一般購入は「おすすめ」価格
-  if (rank === "おすすめ") {
-    price = prices.find(item =>
-      ["おすすめ", "一般", "一般購入"].includes(item.rank_name)
-    );
-  }
-
+  const price = prices.find(item => item.rank_name === targetRank);
   if (!price) return null;
 
   return {
@@ -2844,5 +2916,23 @@ async function setupSupabaseAuth() {
     deactivateUserSession();
   }
 }
+
+window.addEventListener("erina:network-status", event => {
+  if (!activeUserId) return;
+
+  if (event.detail?.online === false && cloudDataReady) {
+    cloudDataReady = false;
+    isOfflineUserSession = true;
+    setCloudSyncStatus(
+      "⚠️ オフライン中：前回同期したデータで利用中です。変更は端末内のみで、クラウドには保存されません。",
+      true
+    );
+  } else if (event.detail?.online === true && isOfflineUserSession) {
+    setCloudSyncStatus(
+      "通信が復帰しました。オフライン中の変更はクラウドに未同期です。同期が必要な場合は、変更内容を確認してからオンライン状態で再読み込みしてください。",
+      true
+    );
+  }
+});
 
 setupSupabaseAuth();

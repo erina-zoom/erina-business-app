@@ -4,13 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#2457a6">
+  <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=stage2b-20261223">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=erina-business-icon-20261223">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=erina-business-icon-20261223">
-  <link rel="manifest" href="manifest.json?v=erina-business-icon-20261223">
+  <link rel="stylesheet" href="style.css?v=pwa-offline-auto-20261223">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=pwa-offline-auto-20261223">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=pwa-offline-auto-20261223">
+  <link rel="manifest" href="manifest.json?v=pwa-offline-auto-20261223">
 </head>
 
 <body>
@@ -27,6 +27,15 @@
       <button type="button" id="notification-button" aria-label="通知">🔔</button>
     </div>
   </header>
+
+  <div id="connection-status" class="pwa-status-banner pwa-offline-banner" role="status" aria-live="polite" hidden>
+    オフラインです。前回読み込んだ画面・商品情報を表示しています。
+  </div>
+  <div id="app-update-notice" class="pwa-status-banner pwa-update-banner" role="status" aria-live="polite" hidden>
+    <span id="app-update-message">✅ アプリの更新があります。</span>
+    <button type="button" id="app-update-reload">更新を反映</button>
+    <button type="button" id="app-update-dismiss" aria-label="通知を閉じる">×</button>
+  </div>
 
   <main id="main-content">
 
@@ -647,7 +656,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=stage2b-20261223"></script>
+<script src="app.js?v=pwa-offline-auto-20261223"></script>
+<script src="pwa.js?v=pwa-offline-auto-20261223"></script>
 
 </body>
 </html>

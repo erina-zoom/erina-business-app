@@ -8,21 +8,27 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4f6fa",
-  "theme_color": "#2457a6",
+  "background_color": "#07192d",
+  "theme_color": "#07192d",
   "categories": [
     "business",
     "productivity"
   ],
   "icons": [
     {
-      "src": "./icons/erina-business.svg?v=erina-business-icon-20261223",
+      "src": "./icons/erina-business.svg?v=pwa-offline-auto-20261223",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png?v=erina-business-icon-20261223",
+      "src": "./icons/icon-192.png?v=pwa-offline-auto-20261223",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png?v=pwa-offline-auto-20261223",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

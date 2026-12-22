@@ -1005,3 +1005,60 @@ body[data-font="extra-large"] .stat-card strong {
     font-size: 14px;
   }
 }
+
+
+/* =====================================
+   PWA：接続状態とアプリ更新のお知らせ
+===================================== */
+.pwa-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pwa-status-banner[hidden] {
+  display: none !important;
+}
+
+.pwa-offline-banner {
+  color: #6b4700;
+  background: #fff3cd;
+  border-bottom: 1px solid #efd58a;
+}
+
+.pwa-update-banner {
+  color: #fff;
+  background: #102a46;
+  border-bottom: 1px solid #b9913d;
+}
+
+.pwa-update-banner button {
+  min-height: 34px;
+  padding: 5px 12px;
+  color: #102a46;
+  background: #f4d58a;
+  border: 0;
+  border-radius: 7px;
+  font-weight: 700;
+}
+
+.pwa-update-banner button:last-child {
+  min-width: 34px;
+  padding: 4px 8px;
+  color: #fff;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.35);
+}
+
+@media (max-width: 520px) {
+  .pwa-status-banner {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}
