@@ -921,3 +921,87 @@ body[data-font="extra-large"] .stat-card strong {
 }
 
 /* Build refresh: separate account page and password controls */
+
+
+/* =====================================
+   商品別価格・ポイント設定
+===================================== */
+#product-condition-section {
+  max-width: 900px;
+}
+
+.condition-editor-product-name {
+  margin: 18px 0 4px;
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.condition-editor-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.condition-price-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.8fr) minmax(90px, 1fr) minmax(90px, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.condition-price-row strong {
+  font-size: 14px;
+}
+
+.condition-price-row input {
+  min-width: 0;
+}
+
+.condition-price-header {
+  background: var(--primary-light);
+  border-radius: 8px 8px 0 0;
+  padding: 10px;
+}
+
+.condition-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.condition-editor-actions button {
+  flex: 1 1 180px;
+  min-height: 44px;
+}
+
+#reset-product-conditions.secondary-button {
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+
+#product-condition-message {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .condition-price-row {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .condition-price-row strong {
+    font-size: 12px;
+  }
+
+  .condition-price-row input {
+    padding: 9px 6px;
+    font-size: 14px;
+  }
+}

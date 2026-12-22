@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#2457a6">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=stage1-20261223">
-  <link rel="manifest" href="manifest.json?v=stage1-20261223">
+  <link rel="stylesheet" href="style.css?v=stage2-20261223">
+  <link rel="manifest" href="manifest.json?v=stage2-20261223">
 </head>
 
 <body>
@@ -517,6 +517,23 @@
 
       </section>
 
+      <section class="content-card" id="product-condition-section">
+        <h3>商品別価格・ポイント設定</h3>
+        <p class="account-help">ここで変更した価格・ポイントは、このアカウントの注文計算に適用されます。過去に保存した注文の金額・ポイントは変更されません。</p>
+        <div class="form-group">
+          <label for="condition-product-select">商品を選択</label>
+          <select id="condition-product-select">
+            <option value="">商品一覧を読み込み中...</option>
+          </select>
+        </div>
+        <div id="product-condition-editor"></div>
+        <div class="condition-editor-actions">
+          <button type="button" id="save-product-conditions">この商品の設定を保存</button>
+          <button type="button" id="reset-product-conditions" class="secondary-button">基本価格に戻す</button>
+        </div>
+        <p id="product-condition-message" aria-live="polite"></p>
+      </section>
+
     </section>
 
     <!-- =========================
@@ -628,7 +645,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=stage1-20261223"></script>
+<script src="app.js?v=stage2-20261223"></script>
 
 </body>
 </html>

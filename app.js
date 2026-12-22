@@ -19,6 +19,7 @@ const CUSTOMER_STORAGE_KEY = "erinaDemoCustomers";
 const MONTHLY_SETTINGS_KEY = "erinaMonthlySettings";
 const CLOSING_DAY_KEY = "erinaClosingDay";
 const ORDER_STORAGE_KEY = "erinaDemoOrders";
+const PRODUCT_CONDITIONS_STORAGE_KEY = "erinaProductConditions";
 const LEGACY_MIGRATION_OWNER_KEY = "erinaCloudMigrationOwner";
 
 let activeUserId = null;
@@ -27,6 +28,7 @@ let cloudSyncQueue = Promise.resolve();
 let cloudLoadPromise = null;
 let authLoadVersion = 0;
 let isHydratingCloudData = false;
+let productConditions = {};
 
 function storageKeyForUser(key, userId = activeUserId) {
   return userId ? key + "::user:" + userId : key + "::guest";
@@ -93,7 +95,7 @@ function writeStorage(key, value) {
         await syncOrdersToCloud(supabase, userId, snapshot);
       } else if (key === MONTHLY_SETTINGS_KEY) {
         await syncMonthlySettingsToCloud(supabase, userId, snapshot);
-      } else if (key === SETTINGS_KEY || key === CLOSING_DAY_KEY) {
+      } else if (key === SETTINGS_KEY || key === CLOSING_DAY_KEY || key === PRODUCT_CONDITIONS_STORAGE_KEY) {
         await syncPreferencesToCloud(supabase, userId);
       }
 
@@ -205,7 +207,8 @@ async function syncMonthlySettingsToCloud(supabase, userId, allSettings) {
 async function syncPreferencesToCloud(supabase, userId) {
   const preferences = {
     settings: readStorage(SETTINGS_KEY, {}),
-    closingDay: getClosingDay()
+    closingDay: getClosingDay(),
+    productConditions: readStorage(PRODUCT_CONDITIONS_STORAGE_KEY, {})
   };
   throwIfSupabaseError(await supabase.from("user_preferences")
     .upsert({ user_id: userId, preferences }, { onConflict: "user_id" }));
@@ -340,6 +343,7 @@ function cacheCloudDataForUser(userId, cloudData) {
   writeUserCache(userId, MONTHLY_SETTINGS_KEY, cloudData.monthlySettings);
   writeUserCache(userId, SETTINGS_KEY, cloudData.preferences.settings || {});
   writeUserCache(userId, CLOSING_DAY_KEY, cloudData.preferences.closingDay || APP_CONFIG.defaultClosingDay);
+  writeUserCache(userId, PRODUCT_CONDITIONS_STORAGE_KEY, cloudData.preferences.productConditions || {});
 }
 
 async function loadAndActivateUserData(user, version) {
@@ -370,6 +374,7 @@ async function loadAndActivateUserData(user, version) {
   isHydratingCloudData = true;
   cacheCloudDataForUser(user.id, cloudData);
   customers = cloudData.customers;
+  productConditions = cloudData.preferences.productConditions || {};
   settings = {
     theme: APP_CONFIG.defaultTheme,
     font: APP_CONFIG.defaultFont,
@@ -392,6 +397,9 @@ async function loadAndActivateUserData(user, version) {
   loadMonthlySettings();
   renderHome();
   renderMonthlyPage();
+  populateProductConditionProducts();
+  renderProductConditionEditor();
+  renderErinaProducts();
   setCloudSyncStatus("✅ このアカウント専用のクラウドデータを読み込みました。");
 }
 
@@ -430,6 +438,7 @@ function deactivateUserSession() {
   cloudDataReady = false;
   cloudLoadPromise = null;
   customers = [];
+  productConditions = readStorage(PRODUCT_CONDITIONS_STORAGE_KEY, {});
   settings = {
     theme: APP_CONFIG.defaultTheme,
     font: APP_CONFIG.defaultFont,
@@ -448,6 +457,9 @@ function deactivateUserSession() {
   loadMonthlySettings();
   renderHome();
   renderMonthlyPage();
+  populateProductConditionProducts();
+  renderProductConditionEditor();
+  renderErinaProducts();
   setCloudSyncStatus("ゲスト利用中：この端末内だけに保存されます。");
 }
 
@@ -1859,6 +1871,227 @@ function populateProductCategoryFilter() {
   if (categories.includes(selected)) filter.value = selected;
 }
 
+
+/* ========================================
+   商品別価格・ポイント条件
+======================================== */
+
+function getEffectiveProduct(product) {
+  if (!product) return product;
+  const override = productConditions[String(product.id)];
+  if (!override || !Array.isArray(override.prices)) return product;
+
+  const mergedPrices = Array.isArray(product.prices)
+    ? product.prices.map(price => ({ ...price }))
+    : [];
+
+  override.prices.forEach(overridePrice => {
+    const index = mergedPrices.findIndex(price =>
+      price.rank_name === overridePrice.rank_name
+    );
+    if (index >= 0) {
+      mergedPrices[index] = { ...mergedPrices[index], ...overridePrice };
+    } else {
+      mergedPrices.push({ ...overridePrice });
+    }
+  });
+
+  return { ...product, prices: mergedPrices };
+}
+
+function populateProductConditionProducts() {
+  const select = document.getElementById("condition-product-select");
+  if (!select) return;
+
+  const currentValue = select.value;
+  select.replaceChildren();
+
+  if (!erinaProducts.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "商品一覧を読み込み中...";
+    select.appendChild(option);
+    return;
+  }
+
+  erinaProducts.forEach(product => {
+    const option = document.createElement("option");
+    option.value = String(product.id);
+    option.textContent = product.name || "名称未設定の商品";
+    select.appendChild(option);
+  });
+
+  if (erinaProducts.some(product => String(product.id) === currentValue)) {
+    select.value = currentValue;
+  }
+}
+
+function renderProductConditionEditor() {
+  const select = document.getElementById("condition-product-select");
+  const container = document.getElementById("product-condition-editor");
+  const message = document.getElementById("product-condition-message");
+  if (!select || !container) return;
+
+  const product = erinaProducts.find(item => String(item.id) === select.value);
+  container.replaceChildren();
+
+  if (!product) {
+    container.textContent = "商品一覧を読み込むと、ここで価格・ポイントを編集できます。";
+    return;
+  }
+
+  const effectiveProduct = getEffectiveProduct(product);
+  let prices = Array.isArray(effectiveProduct.prices)
+    ? effectiveProduct.prices.map(price => ({ ...price }))
+    : [];
+
+  if (!prices.length) {
+    prices = ["アンバー", "グリーン", "イエロー", "ホワイト"].map(rank => ({
+      rank_name: rank,
+      price: "",
+      points: ""
+    }));
+  }
+
+  const heading = document.createElement("p");
+  heading.className = "condition-editor-product-name";
+  heading.textContent = product.name || "選択中の商品";
+  container.appendChild(heading);
+
+  const hint = document.createElement("p");
+  hint.className = "condition-editor-hint";
+  hint.textContent = "ランクごとの販売価格とポイントを入力してください。空欄のランクは変更しません。";
+  container.appendChild(hint);
+
+  const header = document.createElement("div");
+  header.className = "condition-price-row condition-price-header";
+  ["ランク", "価格（円）", "ポイント（pt）"].forEach(label => {
+    const cell = document.createElement("strong");
+    cell.textContent = label;
+    header.appendChild(cell);
+  });
+  container.appendChild(header);
+
+  prices.forEach(price => {
+    const row = document.createElement("div");
+    row.className = "condition-price-row";
+    row.dataset.rankName = String(price.rank_name || "");
+
+    const rank = document.createElement("strong");
+    rank.textContent = String(price.rank_name || "ランク未設定");
+
+    const priceInput = document.createElement("input");
+    priceInput.type = "number";
+    priceInput.min = "0";
+    priceInput.step = "1";
+    priceInput.inputMode = "numeric";
+    priceInput.placeholder = "価格";
+    priceInput.value = price.price === "" || price.price == null ? "" : String(price.price);
+    priceInput.setAttribute("aria-label", (price.rank_name || "ランク") + "の価格");
+    priceInput.className = "condition-price-input";
+
+    const pointsInput = document.createElement("input");
+    pointsInput.type = "number";
+    pointsInput.min = "0";
+    pointsInput.step = "0.01";
+    pointsInput.inputMode = "decimal";
+    pointsInput.placeholder = "ポイント";
+    pointsInput.value = price.points === "" || price.points == null ? "" : String(price.points);
+    pointsInput.setAttribute("aria-label", (price.rank_name || "ランク") + "のポイント");
+    pointsInput.className = "condition-points-input";
+
+    row.append(rank, priceInput, pointsInput);
+    container.appendChild(row);
+  });
+
+  if (message) message.textContent = "";
+}
+
+function saveProductConditions() {
+  const select = document.getElementById("condition-product-select");
+  const container = document.getElementById("product-condition-editor");
+  const message = document.getElementById("product-condition-message");
+  const product = erinaProducts.find(item => String(item.id) === select?.value);
+
+  if (!product || !container) {
+    if (message) message.textContent = "先に商品を選択してください。";
+    return;
+  }
+
+  const prices = [];
+  for (const row of container.querySelectorAll(".condition-price-row[data-rank-name]")) {
+    const rankName = row.dataset.rankName;
+    const priceValue = row.querySelector(".condition-price-input")?.value.trim() || "";
+    const pointsValue = row.querySelector(".condition-points-input")?.value.trim() || "";
+
+    if (priceValue === "" && pointsValue === "") continue;
+    if (priceValue === "" || pointsValue === "") {
+      if (message) message.textContent = rankName + "の価格とポイントを両方入力してください。";
+      return;
+    }
+
+    const price = Number(priceValue);
+    const points = Number(pointsValue);
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(points) || points < 0) {
+      if (message) message.textContent = "価格とポイントは0以上の数値を入力してください。";
+      return;
+    }
+
+    prices.push({ rank_name: rankName, price, points });
+  }
+
+  if (!prices.length) {
+    if (message) message.textContent = "少なくとも1つのランクの価格・ポイントを入力してください。";
+    return;
+  }
+
+  productConditions[String(product.id)] = {
+    productId: product.id,
+    productName: product.name || "",
+    prices,
+    updatedAt: new Date().toISOString()
+  };
+
+  writeStorage(PRODUCT_CONDITIONS_STORAGE_KEY, productConditions);
+  renderProductConditionEditor();
+  renderErinaProducts();
+
+  if (message) {
+    message.textContent = activeUserId
+      ? "✅ このアカウント専用の条件を保存しました。クラウドへの保存状態はアカウント欄で確認できます。"
+      : "✅ この端末に保存しました。アカウントにログインするとクラウド同期できます。";
+  }
+}
+
+function resetProductConditions() {
+  const select = document.getElementById("condition-product-select");
+  const message = document.getElementById("product-condition-message");
+  const product = erinaProducts.find(item => String(item.id) === select?.value);
+  if (!product) return;
+
+  if (!productConditions[String(product.id)]) {
+    if (message) message.textContent = "この商品には個別設定がありません。";
+    return;
+  }
+
+  if (!confirm(product.name + " の個別価格・ポイント設定を削除して、基本の商品マスターに戻しますか？")) {
+    return;
+  }
+
+  delete productConditions[String(product.id)];
+  writeStorage(PRODUCT_CONDITIONS_STORAGE_KEY, productConditions);
+  renderProductConditionEditor();
+  renderErinaProducts();
+  if (message) message.textContent = "基本の商品マスターの価格・ポイントに戻しました。";
+}
+
+document.getElementById("condition-product-select")
+  ?.addEventListener("change", renderProductConditionEditor);
+document.getElementById("save-product-conditions")
+  ?.addEventListener("click", saveProductConditions);
+document.getElementById("reset-product-conditions")
+  ?.addEventListener("click", resetProductConditions);
+
 async function loadErinaProducts() {
   const productList = document.getElementById("product-list");
   const productCount = document.getElementById("product-count");
@@ -1889,6 +2122,8 @@ async function loadErinaProducts() {
     }));
 
     populateProductCategoryFilter();
+    populateProductConditionProducts();
+    renderProductConditionEditor();
     renderErinaProducts();
 
     if (productCount) {
@@ -1966,7 +2201,8 @@ if (product.image_url) {
     category.textContent = product.category || "";
 
     // 選択中ランクの価格
-    const selectedPrice = getProductPrice(product, selectedRank);
+    const effectiveProduct = getEffectiveProduct(product);
+    const selectedPrice = getProductPrice(effectiveProduct, selectedRank);
 
     const mainPrice = document.createElement("div");
     mainPrice.className = "product-price";
@@ -1989,8 +2225,8 @@ if (product.image_url) {
 
     const priceList = document.createElement("div");
 
-    if (Array.isArray(product.prices) && product.prices.length > 0) {
-      product.prices.forEach(price => {
+    if (Array.isArray(effectiveProduct.prices) && effectiveProduct.prices.length > 0) {
+      effectiveProduct.prices.forEach(price => {
         const row = document.createElement("p");
         row.textContent =
           `${price.rank_name}：` +
@@ -2176,7 +2412,7 @@ function addProductToCart(productId, quantity = 1) {
     return;
   }
 
-  const priceData = getProductPrice(product, customer.rank);
+  const priceData = getProductPrice(getEffectiveProduct(product), customer.rank);
 
   if (!priceData || !Number.isFinite(priceData.price)) {
     alert(`${product.name} の${customer.rank}価格が登録されていません。`);
