@@ -75,12 +75,15 @@ function writeStorage(key, value) {
     return;
   }
 
+  if (isHydratingCloudData) return;
+
   if (activeUserId && isOfflineUserSession) {
-    setCloudSyncStatus("⚠️ オフライン中：変更はこの端末に保存されます。クラウド同期にはオンライン接続が必要です。", true);
+    markOfflineStorageDirty(activeUserId, key);
+    setCloudSyncStatus("⚠️ オフライン中：変更を端末に保存しました。通信が戻ると自動同期します。", true);
     return;
   }
 
-  if (!activeUserId || !cloudDataReady || isHydratingCloudData) return;
+  if (!activeUserId || !cloudDataReady) return;
 
   const userId = activeUserId;
   const snapshot = JSON.parse(JSON.stringify(value));
@@ -105,6 +108,8 @@ function writeStorage(key, value) {
         await syncPreferencesToCloud(supabase, userId);
       }
 
+      updateOfflineBaselineForKey(userId, key, snapshot);
+
       if (activeUserId === userId) {
         setCloudSyncStatus("✅ クラウドに保存しました。");
       }
@@ -112,7 +117,8 @@ function writeStorage(key, value) {
     .catch(error => {
       console.error("クラウド保存に失敗しました:", error);
       if (activeUserId === userId) {
-        setCloudSyncStatus("⚠️ クラウド保存に失敗しました。通信状態を確認してください。", true);
+        markOfflineStorageDirty(userId, key);
+        setCloudSyncStatus("⚠️ クラウド保存に失敗しました。通信が戻ると再同期します。", true);
       }
     });
 }
@@ -362,6 +368,423 @@ function cacheCloudDataForUser(userId, cloudData) {
   writeUserCache(userId, PRODUCT_CONDITIONS_STORAGE_KEY, cloudData.preferences.productConditions || {});
 }
 
+
+const OFFLINE_DIRTY_STORAGE_PREFIX = "erinaOfflineDirtyKeys::user:";
+const OFFLINE_BASELINE_STORAGE_PREFIX = "erinaCloudBaseline::user:";
+
+let offlineSyncPromise = null;
+
+function offlineDirtyStorageKey(userId) {
+  return OFFLINE_DIRTY_STORAGE_PREFIX + userId;
+}
+
+function offlineBaselineStorageKey(userId) {
+  return OFFLINE_BASELINE_STORAGE_PREFIX + userId;
+}
+
+function stableJson(value) {
+  if (value === undefined) return "undefined";
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  return "{" + Object.keys(value).sort().map(key =>
+    JSON.stringify(key) + ":" + stableJson(value[key])
+  ).join(",") + "}";
+}
+
+function offlineValuesEqual(left, right) {
+  return stableJson(left) === stableJson(right);
+}
+
+function getOfflineDirtyKeys(userId) {
+  const keys = parseStorageValue(offlineDirtyStorageKey(userId), []);
+  return Array.isArray(keys) ? [...new Set(keys)] : [];
+}
+
+function saveOfflineDirtyKeys(userId, keys) {
+  localStorage.setItem(offlineDirtyStorageKey(userId), JSON.stringify([...new Set(keys)]));
+}
+
+function markOfflineStorageDirty(userId, key) {
+  if (!userId || !key) return;
+  const keys = getOfflineDirtyKeys(userId);
+  if (!keys.includes(key)) keys.push(key);
+  saveOfflineDirtyKeys(userId, keys);
+}
+
+function readUserStorage(userId, key, fallback) {
+  return parseStorageValue(storageKeyForUser(key, userId), fallback);
+}
+
+function getUserCacheSnapshot(userId) {
+  return {
+    customers: readUserStorage(userId, CUSTOMER_STORAGE_KEY, []),
+    orders: readUserStorage(userId, ORDER_STORAGE_KEY, []),
+    monthlySettings: readUserStorage(userId, MONTHLY_SETTINGS_KEY, {}),
+    preferences: {
+      settings: readUserStorage(userId, SETTINGS_KEY, {}),
+      closingDay: readUserStorage(userId, CLOSING_DAY_KEY, APP_CONFIG.defaultClosingDay),
+      productConditions: readUserStorage(userId, PRODUCT_CONDITIONS_STORAGE_KEY, {})
+    }
+  };
+}
+
+function saveOfflineBaseline(userId, cloudData) {
+  if (!userId || !cloudData) return;
+  try {
+    localStorage.setItem(offlineBaselineStorageKey(userId), JSON.stringify({
+      customers: cloudData.customers || [],
+      orders: cloudData.orders || [],
+      monthlySettings: cloudData.monthlySettings || {},
+      preferences: {
+        settings: cloudData.preferences?.settings || {},
+        closingDay: cloudData.preferences?.closingDay || APP_CONFIG.defaultClosingDay,
+        productConditions: cloudData.preferences?.productConditions || {}
+      }
+    }));
+  } catch (error) {
+    console.warn("同期基準データを保存できませんでした。", error);
+  }
+}
+
+function getOfflineBaseline(userId) {
+  return parseStorageValue(offlineBaselineStorageKey(userId), null) || getUserCacheSnapshot(userId);
+}
+
+function updateOfflineBaselineForKey(userId, key, value) {
+  if (!userId) return;
+  const baseline = getOfflineBaseline(userId);
+
+  if (key === CUSTOMER_STORAGE_KEY) {
+    baseline.customers = value;
+  } else if (key === ORDER_STORAGE_KEY) {
+    baseline.orders = value;
+  } else if (key === MONTHLY_SETTINGS_KEY) {
+    baseline.monthlySettings = value;
+  } else if (key === SETTINGS_KEY) {
+    baseline.preferences.settings = value;
+  } else if (key === CLOSING_DAY_KEY) {
+    baseline.preferences.closingDay = value;
+  } else if (key === PRODUCT_CONDITIONS_STORAGE_KEY) {
+    baseline.preferences.productConditions = value;
+  }
+
+  try {
+    localStorage.setItem(offlineBaselineStorageKey(userId), JSON.stringify(baseline));
+  } catch (error) {
+    console.warn("同期基準データを更新できませんでした。", error);
+  }
+}
+
+function mergeOfflineRows(baseRows, localRows, cloudRows) {
+  const base = new Map((Array.isArray(baseRows) ? baseRows : []).map(row => [String(row.id), row]));
+  const local = new Map((Array.isArray(localRows) ? localRows : []).map(row => [String(row.id), row]));
+  const cloud = new Map((Array.isArray(cloudRows) ? cloudRows : []).map(row => [String(row.id), row]));
+  const ids = new Set([...base.keys(), ...local.keys(), ...cloud.keys()]);
+  const rows = [];
+  const deletedIds = [];
+
+  ids.forEach(id => {
+    const hadBase = base.has(id);
+    const hasLocal = local.has(id);
+    const hasCloud = cloud.has(id);
+    const baseRow = base.get(id);
+    const localRow = local.get(id);
+    const cloudRow = cloud.get(id);
+
+    if (!hadBase) {
+      const row = hasLocal ? localRow : cloudRow;
+      if (row) rows.push(row);
+      return;
+    }
+
+    if (!hasLocal) {
+      if (!hasCloud) return;
+      if (offlineValuesEqual(cloudRow, baseRow)) {
+        deletedIds.push(id);
+      } else {
+        rows.push(cloudRow);
+      }
+      return;
+    }
+
+    if (!hasCloud) {
+      if (!offlineValuesEqual(localRow, baseRow)) rows.push(localRow);
+      return;
+    }
+
+    rows.push(
+      offlineValuesEqual(localRow, baseRow)
+        ? cloudRow
+        : localRow
+    );
+  });
+
+  return { rows, deletedIds };
+}
+
+function mergeOfflineObject(baseObject, localObject, cloudObject) {
+  const base = baseObject && typeof baseObject === "object" ? baseObject : {};
+  const local = localObject && typeof localObject === "object" ? localObject : {};
+  const cloud = cloudObject && typeof cloudObject === "object" ? cloudObject : {};
+  const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(cloud)]);
+  const merged = {};
+  const deletedKeys = [];
+
+  keys.forEach(key => {
+    const hadBase = Object.prototype.hasOwnProperty.call(base, key);
+    const hasLocal = Object.prototype.hasOwnProperty.call(local, key);
+    const hasCloud = Object.prototype.hasOwnProperty.call(cloud, key);
+
+    if (!hadBase) {
+      if (hasLocal) merged[key] = local[key];
+      else if (hasCloud) merged[key] = cloud[key];
+      return;
+    }
+
+    if (!hasLocal) {
+      if (!hasCloud) return;
+      if (offlineValuesEqual(cloud[key], base[key])) deletedKeys.push(key);
+      else merged[key] = cloud[key];
+      return;
+    }
+
+    if (!hasCloud) {
+      if (!offlineValuesEqual(local[key], base[key])) merged[key] = local[key];
+      return;
+    }
+
+    merged[key] = offlineValuesEqual(local[key], base[key])
+      ? cloud[key]
+      : local[key];
+  });
+
+  return { value: merged, deletedKeys };
+}
+
+async function upsertOfflineOrders(supabase, userId, mergeResult) {
+  const normalized = mergeResult.rows.map(order => ({
+    id: order.id,
+    user_id: userId,
+    customer_id: order.customerId || null,
+    customer_name: order.customerName || "",
+    customer_member_number: order.customerMemberNumber || "",
+    order_date: order.date || null,
+    rank: order.rank || "",
+    items: Array.isArray(order.items) ? order.items : [],
+    count: Number(order.count || order.quantity || 0),
+    total_price: Number(order.totalPrice || 0),
+    points: Number(order.points || 0),
+    created_at: order.createdAt || new Date().toISOString()
+  }));
+
+  if (normalized.length) {
+    throwIfSupabaseError(await supabase.from("orders").upsert(normalized, { onConflict: "id" }));
+  }
+  if (mergeResult.deletedIds.length) {
+    throwIfSupabaseError(await supabase.from("orders")
+      .delete().eq("user_id", userId).in("id", mergeResult.deletedIds));
+  }
+}
+
+async function upsertOfflineCustomers(supabase, userId, mergeResult) {
+  const normalized = mergeResult.rows.map(customer => ({
+    id: customer.id,
+    user_id: userId,
+    name: customer.name || "",
+    member_number: customer.memberNumber || customer.member_number || "",
+    rank: customer.rank || "",
+    phone: customer.phone || "",
+    address: customer.address || "",
+    created_at: customer.createdAt || customer.created_at || new Date().toISOString()
+  }));
+
+  if (normalized.length) {
+    throwIfSupabaseError(await supabase.from("customers").upsert(normalized, { onConflict: "id" }));
+  }
+  if (mergeResult.deletedIds.length) {
+    throwIfSupabaseError(await supabase.from("orders")
+      .update({ customer_id: null }).eq("user_id", userId).in("customer_id", mergeResult.deletedIds));
+    throwIfSupabaseError(await supabase.from("customers")
+      .delete().eq("user_id", userId).in("id", mergeResult.deletedIds));
+  }
+}
+
+async function syncOfflineMonthlySettings(supabase, userId, mergeResult) {
+  const rows = Object.entries(mergeResult.value || {}).map(([monthKey, settings]) => ({
+    user_id: userId,
+    month_key: monthKey,
+    settings
+  }));
+  if (rows.length) {
+    throwIfSupabaseError(await supabase.from("monthly_settings")
+      .upsert(rows, { onConflict: "user_id,month_key" }));
+  }
+  if (mergeResult.deletedKeys.length) {
+    throwIfSupabaseError(await supabase.from("monthly_settings")
+      .delete().eq("user_id", userId).in("month_key", mergeResult.deletedKeys));
+  }
+}
+
+async function syncOfflinePreferences(supabase, userId, basePreferences, localPreferences, cloudPreferences) {
+  const baseSettings = basePreferences?.settings || {};
+  const localSettings = localPreferences?.settings || {};
+  const cloudSettings = cloudPreferences?.settings || {};
+  const mergedSettings = mergeOfflineObject(baseSettings, localSettings, cloudSettings).value;
+
+  const closingDay = offlineValuesEqual(localPreferences?.closingDay, basePreferences?.closingDay)
+    ? cloudPreferences?.closingDay
+    : localPreferences?.closingDay;
+
+  const productConditions = offlineValuesEqual(localPreferences?.productConditions, basePreferences?.productConditions)
+    ? cloudPreferences?.productConditions
+    : localPreferences?.productConditions;
+
+  const preferences = {
+    ...(cloudPreferences || {}),
+    settings: mergedSettings,
+    closingDay: closingDay || APP_CONFIG.defaultClosingDay,
+    productConditions: productConditions || {}
+  };
+
+  throwIfSupabaseError(await supabase.from("user_preferences")
+    .upsert({ user_id: userId, preferences }, { onConflict: "user_id" }));
+}
+
+async function syncOfflineChangesForCurrentUser() {
+  if (!activeUserId || !isOfflineUserSession || !navigator.onLine) return;
+  if (offlineSyncPromise) return offlineSyncPromise;
+
+  const userId = activeUserId;
+  offlineSyncPromise = (async () => {
+    const supabase = window.supabaseClient;
+    if (!supabase) throw new Error("Supabaseに接続できません。");
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const user = sessionData?.session?.user;
+    if (!user || user.id !== userId || activeUserId !== userId) return;
+
+    await cloudSyncQueue.catch(() => {});
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (!navigator.onLine || activeUserId !== userId) {
+        throw new Error("通信がまだ安定していません。");
+      }
+
+      const dirtyKeys = getOfflineDirtyKeys(userId);
+      if (!dirtyKeys.length) break;
+
+      setCloudSyncStatus("通信が復帰しました。オフライン中の変更をクラウドに同期しています…");
+
+      const baseline = getOfflineBaseline(userId);
+      const localSnapshot = getUserCacheSnapshot(userId);
+      const cloudSnapshot = await fetchUserCloudData(supabase, userId);
+
+      if (activeUserId !== userId) return;
+
+      if (dirtyKeys.includes(ORDER_STORAGE_KEY)) {
+        const mergedOrders = mergeOfflineRows(
+          baseline.orders,
+          localSnapshot.orders,
+          cloudSnapshot.orders
+        );
+        await upsertOfflineOrders(supabase, userId, mergedOrders);
+      }
+
+      if (dirtyKeys.includes(CUSTOMER_STORAGE_KEY)) {
+        const mergedCustomers = mergeOfflineRows(
+          baseline.customers,
+          localSnapshot.customers,
+          cloudSnapshot.customers
+        );
+        await upsertOfflineCustomers(supabase, userId, mergedCustomers);
+      }
+
+      if (dirtyKeys.includes(MONTHLY_SETTINGS_KEY)) {
+        const mergedMonthly = mergeOfflineObject(
+          baseline.monthlySettings,
+          localSnapshot.monthlySettings,
+          cloudSnapshot.monthlySettings
+        );
+        await syncOfflineMonthlySettings(supabase, userId, mergedMonthly);
+      }
+
+      if (
+        dirtyKeys.includes(SETTINGS_KEY) ||
+        dirtyKeys.includes(CLOSING_DAY_KEY) ||
+        dirtyKeys.includes(PRODUCT_CONDITIONS_STORAGE_KEY)
+      ) {
+        await syncOfflinePreferences(
+          supabase,
+          userId,
+          baseline.preferences,
+          localSnapshot.preferences,
+          cloudSnapshot.preferences
+        );
+      }
+
+      if (!navigator.onLine || activeUserId !== userId) {
+        throw new Error("同期中に通信が切れました。");
+      }
+
+      const latestCloudSnapshot = await fetchUserCloudData(supabase, userId);
+      saveOfflineBaseline(userId, latestCloudSnapshot);
+
+      const remainingKeys = getOfflineDirtyKeys(userId).filter(key => {
+        const savedSnapshot = (() => {
+          if (key === CUSTOMER_STORAGE_KEY) return localSnapshot.customers;
+          if (key === ORDER_STORAGE_KEY) return localSnapshot.orders;
+          if (key === MONTHLY_SETTINGS_KEY) return localSnapshot.monthlySettings;
+          if (key === SETTINGS_KEY) return localSnapshot.preferences.settings;
+          if (key === CLOSING_DAY_KEY) return localSnapshot.preferences.closingDay;
+          if (key === PRODUCT_CONDITIONS_STORAGE_KEY) return localSnapshot.preferences.productConditions;
+          return null;
+        })();
+
+        const latestLocal = getUserCacheSnapshot(userId);
+        const currentSnapshot = (() => {
+          if (key === CUSTOMER_STORAGE_KEY) return latestLocal.customers;
+          if (key === ORDER_STORAGE_KEY) return latestLocal.orders;
+          if (key === MONTHLY_SETTINGS_KEY) return latestLocal.monthlySettings;
+          if (key === SETTINGS_KEY) return latestLocal.preferences.settings;
+          if (key === CLOSING_DAY_KEY) return latestLocal.preferences.closingDay;
+          if (key === PRODUCT_CONDITIONS_STORAGE_KEY) return latestLocal.preferences.productConditions;
+          return null;
+        })();
+
+        return !offlineValuesEqual(savedSnapshot, currentSnapshot);
+      });
+
+      saveOfflineDirtyKeys(userId, remainingKeys);
+      if (!remainingKeys.length) break;
+    }
+
+    if (activeUserId !== userId) return;
+    const remaining = getOfflineDirtyKeys(userId);
+    if (remaining.length) {
+      throw new Error("一部の変更が続けて行われたため、同期を完了できませんでした。もう一度オンラインにしてお試しください。");
+    }
+
+    setCloudSyncStatus("✅ オフライン中の変更をクラウドへ同期しました。");
+    isOfflineUserSession = true;
+    cloudDataReady = false;
+    await activateUserSession(user);
+  })()
+    .catch(error => {
+      console.error("オフライン変更の同期に失敗しました:", error);
+      if (activeUserId === userId) {
+        isOfflineUserSession = true;
+        cloudDataReady = false;
+        setCloudSyncStatus("⚠️ オフライン中の変更をまだ同期できません。通信が安定すると再試行します。", true);
+      }
+    })
+    .finally(() => {
+      offlineSyncPromise = null;
+    });
+
+  return offlineSyncPromise;
+}
+
 function loadOfflineUserCache(user, loadError) {
   const cacheKeys = [
     CUSTOMER_STORAGE_KEY,
@@ -398,6 +821,10 @@ function loadOfflineUserCache(user, loadError) {
   isHydratingCloudData = false;
   cloudDataReady = false;
   isOfflineUserSession = true;
+
+  if (!localStorage.getItem(offlineBaselineStorageKey(user.id))) {
+    saveOfflineBaseline(user.id, getUserCacheSnapshot(user.id));
+  }
 
   renderCustomers();
   renderOrderCustomerOptions();
@@ -451,6 +878,8 @@ async function loadAndActivateUserData(user, version) {
   isHydratingCloudData = true;
   isOfflineUserSession = false;
   cacheCloudDataForUser(user.id, cloudData);
+  saveOfflineBaseline(user.id, cloudData);
+  saveOfflineDirtyKeys(user.id, []);
   customers = cloudData.customers;
   productConditions = cloudData.preferences.productConditions || {};
   settings = {
@@ -2928,10 +3357,19 @@ window.addEventListener("erina:network-status", event => {
       true
     );
   } else if (event.detail?.online === true && isOfflineUserSession) {
-    setCloudSyncStatus(
-      "通信が復帰しました。オフライン中の変更はクラウドに未同期です。同期が必要な場合は、変更内容を確認してからオンライン状態で再読み込みしてください。",
-      true
-    );
+    setCloudSyncStatus("通信が復帰しました。オフライン中の変更を確認して自動同期します…");
+    syncOfflineChangesForCurrentUser();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (
+    document.visibilityState === "visible" &&
+    navigator.onLine &&
+    activeUserId &&
+    isOfflineUserSession
+  ) {
+    syncOfflineChangesForCurrentUser();
   }
 });
 
