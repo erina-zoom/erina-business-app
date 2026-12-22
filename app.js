@@ -1802,7 +1802,7 @@ function inferProductCategory(product) {
   const existingCategory = String(product.category || "").trim();
   if (existingCategory) return existingCategory;
 
-  const name = String(product.name || "").toLowerCase().replace(/[\\s　・･_-]/g, "");
+  const name = String(product.name || "").toLowerCase().replace(/[\s　・･_-]/g, "");
   const rules = [
     {
       category: "ボディケア",
@@ -1827,7 +1827,7 @@ function inferProductCategory(product) {
   ];
 
   const matched = rules.find(rule =>
-    rule.keywords.some(keyword => name.includes(keyword.toLowerCase().replace(/[\\s　・･_-]/g, "")))
+    rule.keywords.some(keyword => name.includes(keyword.toLowerCase().replace(/[\s　・･_-]/g, "")))
   );
   return matched ? matched.category : "その他";
 }
