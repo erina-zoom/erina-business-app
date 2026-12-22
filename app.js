@@ -1973,7 +1973,10 @@ async function setupSupabaseAuth() {
 
       const { data, error } = await supabase.auth.signUp({
         email,
-        password
+        password,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname
+        }
       });
 
       if (error) {
