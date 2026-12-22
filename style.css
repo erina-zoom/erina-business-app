@@ -903,3 +903,5 @@ body[data-font="extra-large"] .stat-card strong {
 #cloud-sync-status[data-status="error"] {
   color: #b42318;
 }
+
+/* Build refresh: separate account page and password controls */
