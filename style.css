@@ -463,7 +463,7 @@ select:focus {
   left: 0;
   z-index: 100;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   width: 100%;
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--surface);
@@ -472,6 +472,10 @@ select:focus {
 }
 
 .nav-item {
+  min-width: 0;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -662,7 +666,8 @@ body[data-font="extra-large"] .stat-card strong {
   }
 
   .nav-item {
-    font-size: 11px;
+    min-width: 0;
+    font-size: 10px;
   }
 
   .nav-item span:first-child {

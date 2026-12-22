@@ -1797,6 +1797,68 @@ const PRODUCT_API_URL =
 
 let erinaProducts = [];
 
+// 商品カテゴリー：既存の登録値を優先し、未設定の商品のみ名前から自動分類
+function inferProductCategory(product) {
+  const existingCategory = String(product.category || "").trim();
+  if (existingCategory) return existingCategory;
+
+  const name = String(product.name || "").toLowerCase().replace(/[\\s　・･_-]/g, "");
+  const rules = [
+    {
+      category: "ボディケア",
+      keywords: ["ボディ", "ハンド", "フット", "シャンプー", "コンディショナー", "ボディソープ", "バス", "入浴", "デオドラント"]
+    },
+    {
+      category: "スキンケア・化粧品",
+      keywords: ["フェーシャル", "フェイシャル", "スクラブ", "ウォッシュ", "トーナー", "フレッシュナー", "モイスチャ", "ナイトクリーム", "jオイル", "クレンジング", "ローション", "セラム", "美容液", "フェイス", "クリーム", "化粧", "オイル", "パック"]
+    },
+    {
+      category: "健康食品・サプリメント",
+      keywords: ["サプリ", "カプセル", "タブレット", "ビタミン", "ミネラル", "オメガ", "高麗人参", "プロテイン", "コラーゲン", "健康食品", "栄養", "酵素"]
+    },
+    {
+      category: "ドリンク・飲料",
+      keywords: ["ジュース", "ドリンク", "飲料", "コーヒー", "ティー", "お茶", "茶", "ウォーター", "水"]
+    },
+    {
+      category: "日用品",
+      keywords: ["洗剤", "除菌", "消臭", "掃除", "キッチン", "洗濯", "タオル", "歯ブラシ", "歯磨き"]
+    }
+  ];
+
+  const matched = rules.find(rule =>
+    rule.keywords.some(keyword => name.includes(keyword.toLowerCase().replace(/[\\s　・･_-]/g, "")))
+  );
+  return matched ? matched.category : "その他";
+}
+
+function populateProductCategoryFilter() {
+  const filter = document.getElementById("product-category-filter");
+  if (!filter) return;
+
+  const selected = filter.value;
+  const categories = [...new Set(
+    erinaProducts
+      .map(product => String(product.category || "").trim())
+      .filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, "ja"));
+
+  filter.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "";
+  allOption.textContent = "すべてのカテゴリー";
+  filter.appendChild(allOption);
+
+  categories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    filter.appendChild(option);
+  });
+
+  if (categories.includes(selected)) filter.value = selected;
+}
+
 async function loadErinaProducts() {
   const productList = document.getElementById("product-list");
   const productCount = document.getElementById("product-count");
@@ -1821,8 +1883,12 @@ async function loadErinaProducts() {
       throw new Error("商品データの形式が正しくありません");
     }
 
-    erinaProducts = data.products;
+    erinaProducts = data.products.map(product => ({
+      ...product,
+      category: inferProductCategory(product)
+    }));
 
+    populateProductCategoryFilter();
     renderErinaProducts();
 
     if (productCount) {
