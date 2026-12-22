@@ -1192,6 +1192,19 @@ function deleteCustomer(id) {
     return;
   }
 
+  // 顧客を削除する前に、関連注文の顧客IDを外して注文履歴を残す。
+  const relatedOrders = getOrders();
+  let hasRelatedOrder = false;
+  relatedOrders.forEach(order => {
+    if (String(order.customerId || "") === String(id)) {
+      order.customerId = "";
+      hasRelatedOrder = true;
+    }
+  });
+  if (hasRelatedOrder) {
+    writeStorage(ORDER_STORAGE_KEY, relatedOrders);
+  }
+
   customers = customers.filter(item => item.id !== id);
 
   saveCustomers();
