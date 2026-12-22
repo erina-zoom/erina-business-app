@@ -81,6 +81,17 @@ button {
   align-items: center;
   gap: 12px;
   color: var(--muted);
+  min-width: 0;
+}
+
+.header-account-status {
+  display: block;
+  max-width: min(34vw, 280px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .header-actions button {
