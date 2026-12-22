@@ -91,7 +91,11 @@ function writeStorage(key, value) {
   cloudSyncQueue = cloudSyncQueue
     .catch(() => {})
     .then(async () => {
-      if (!cloudDataReady || activeUserId !== userId) return;
+      if (activeUserId !== userId) return;
+      if (!cloudDataReady) {
+        if (isOfflineUserSession) markOfflineStorageDirty(userId, key);
+        return;
+      }
 
       const supabase = window.supabaseClient;
       if (!supabase) throw new Error("Supabaseに接続できません。");

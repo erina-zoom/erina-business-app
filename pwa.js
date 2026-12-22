@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "pwa-offline-auto-20261223";
+  const APP_VERSION = "pwa-offline-sync-20261223";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=pwa-offline-auto-20261223";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=pwa-offline-sync-20261223";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");
