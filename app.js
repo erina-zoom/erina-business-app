@@ -267,14 +267,31 @@ async function fetchUserCloudData(supabase, userId) {
 }
 
 async function migrateLegacyDataToUser(supabase, userId) {
-  const legacyCustomers = readLegacyStorage(CUSTOMER_STORAGE_KEY, []);
-  const legacyOrders = readLegacyStorage(ORDER_STORAGE_KEY, []);
-  const legacyMonthlySettings = readLegacyStorage(MONTHLY_SETTINGS_KEY, {});
-  const legacySettings = readLegacyStorage(SETTINGS_KEY, {
+  const legacyCustomersValue = readLegacyStorage(CUSTOMER_STORAGE_KEY, null);
+  const guestCustomersValue = parseStorageValue(storageKeyForUser(CUSTOMER_STORAGE_KEY, null), []);
+  const legacyOrdersValue = readLegacyStorage(ORDER_STORAGE_KEY, null);
+  const guestOrdersValue = parseStorageValue(storageKeyForUser(ORDER_STORAGE_KEY, null), []);
+  const legacyMonthlyValue = readLegacyStorage(MONTHLY_SETTINGS_KEY, null);
+  const guestMonthlyValue = parseStorageValue(storageKeyForUser(MONTHLY_SETTINGS_KEY, null), {});
+  const legacySettingsValue = readLegacyStorage(SETTINGS_KEY, null);
+  const guestSettingsValue = parseStorageValue(storageKeyForUser(SETTINGS_KEY, null), {
     theme: APP_CONFIG.defaultTheme,
     font: APP_CONFIG.defaultFont
   });
-  const legacyClosingDay = Number(readLegacyStorage(CLOSING_DAY_KEY, APP_CONFIG.defaultClosingDay));
+
+  const legacyCustomers = Array.isArray(legacyCustomersValue) && legacyCustomersValue.length
+    ? legacyCustomersValue
+    : guestCustomersValue;
+  const legacyOrders = Array.isArray(legacyOrdersValue) && legacyOrdersValue.length
+    ? legacyOrdersValue
+    : guestOrdersValue;
+  const legacyMonthlySettings = legacyMonthlyValue && Object.keys(legacyMonthlyValue).length
+    ? legacyMonthlyValue
+    : guestMonthlyValue;
+  const legacySettings = legacySettingsValue || guestSettingsValue;
+  const legacyClosingDay = Number(
+    readLegacyStorage(CLOSING_DAY_KEY, parseStorageValue(storageKeyForUser(CLOSING_DAY_KEY, null), APP_CONFIG.defaultClosingDay))
+  );
 
   const customerIdMap = new Map();
   const migratedCustomers = (Array.isArray(legacyCustomers) ? legacyCustomers : []).map(customer => {
@@ -2214,7 +2231,7 @@ function saveNewOrder() {
   const points = items.reduce((sum, item) => sum + item.subtotalPoints, 0);
 
   const order = {
-  id: Date.now().toString(),
+  id: createRecordId(),
   date: orderDate,
   customerId: customer.id,
   customerName: customer.name,
