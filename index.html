@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=data-backup-20261223">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=data-backup-20261223">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=data-backup-20261223">
-  <link rel="manifest" href="manifest.json?v=data-backup-20261223">
+  <link rel="stylesheet" href="style.css?v=notification-center-20261223">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=notification-center-20261223">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=notification-center-20261223">
+  <link rel="manifest" href="manifest.json?v=notification-center-20261223">
 </head>
 
 <body>
@@ -36,6 +36,60 @@
     <button type="button" id="app-update-reload">更新を反映</button>
     <button type="button" id="app-update-dismiss" aria-label="通知を閉じる">×</button>
   </div>
+
+
+  <section id="notification-panel" class="notification-panel" role="dialog" aria-modal="false" aria-labelledby="notification-panel-title" hidden>
+    <div class="notification-panel-header">
+      <div>
+        <h2 id="notification-panel-title">通知センター</h2>
+        <p>連絡予定と月度の集計日</p>
+      </div>
+      <button type="button" id="notification-close" aria-label="通知を閉じる">×</button>
+    </div>
+    <section class="notification-form-section">
+      <h3>リマインダーを登録</h3>
+      <form id="reminder-form">
+        <div class="form-group">
+          <label for="reminder-title">予定の内容</label>
+          <input type="text" id="reminder-title" maxlength="80" value="購入後のフォロー連絡" required>
+        </div>
+        <div class="form-group">
+          <label for="reminder-customer">お客様</label>
+          <select id="reminder-customer">
+            <option value="">顧客を指定しない</option>
+          </select>
+        </div>
+        <div class="reminder-date-time">
+          <div class="form-group">
+            <label for="reminder-date">予定日</label>
+            <input type="date" id="reminder-date" required>
+          </div>
+          <div class="form-group">
+            <label for="reminder-time">時刻</label>
+            <input type="time" id="reminder-time" value="09:00" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reminder-note">メモ（任意）</label>
+          <input type="text" id="reminder-note" maxlength="240" placeholder="例：使用感を確認する">
+        </div>
+        <button type="submit" id="save-reminder-button">予定を保存する</button>
+        <p id="reminder-save-message" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="notification-browser-section">
+      <div>
+        <strong>ブラウザ通知</strong>
+        <p>アプリを開いている間、予定時刻に端末へ通知します。</p>
+      </div>
+      <button type="button" id="enable-browser-notifications">通知を有効にする</button>
+      <p id="browser-notification-message" aria-live="polite"></p>
+    </section>
+    <section class="notification-list-section">
+      <h3>これからの予定</h3>
+      <div id="notification-list"></div>
+    </section>
+  </section>
 
   <main id="main-content">
 
@@ -668,8 +722,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=data-backup-20261223"></script>
-<script src="pwa.js?v=data-backup-20261223"></script>
+<script src="app.js?v=notification-center-20261223"></script>
+<script src="pwa.js?v=notification-center-20261223"></script>
 
 </body>
 </html>

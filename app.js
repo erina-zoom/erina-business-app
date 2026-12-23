@@ -2413,14 +2413,353 @@ document.getElementById("export-customer-csv")?.addEventListener("click", export
 document.getElementById("export-order-csv")?.addEventListener("click", exportOrdersCsv);
 
 /* ========================================
-   18. 通知ボタン
+   通知センター・リマインダー
 ======================================== */
 
-document
-  .getElementById("notification-button")
-  ?.addEventListener("click", () => {
-    alert("現在、新しい通知はありません。");
+function getReminderItems() {
+  if (!Array.isArray(settings.reminders)) settings.reminders = [];
+  return settings.reminders;
+}
+
+function saveReminderItems(items) {
+  settings.reminders = Array.isArray(items) ? items : [];
+  saveSettings();
+  renderNotificationCenter();
+}
+
+function localDateKey(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+function dateFromKey(value) {
+  const parts = String(value || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(part => !Number.isFinite(part))) return null;
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatReminderDate(dateKey) {
+  const date = dateFromKey(dateKey);
+  return date ? formatDate(date) : String(dateKey || "日付未設定");
+}
+
+function getReportReminderItems() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dismissed = Array.isArray(settings.dismissedReportReminders) ? settings.dismissedReportReminders : [];
+  const currentMonth = getTodayMonth();
+  const monthKeys = [currentMonth, addMonthsToKey(currentMonth, 1)];
+  const items = [];
+
+  monthKeys.forEach(monthKey => {
+    const data = getMonthSettings(monthKey);
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    const dates = getReportDates(monthKey, reports, getValidMonthClosingDay(data));
+
+    dates.forEach((date, index) => {
+      if (!date || !reports[index] || !Number.isInteger(Number(reports[index].date))) return;
+      const dateKey = localDateKey(date);
+      const dayDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const daysAway = Math.round((dayDate.getTime() - today.getTime()) / 86400000);
+      if (daysAway < -7 || daysAway > 45) return;
+      const id = "report-" + monthKey + "-" + (index + 1) + "-" + dateKey;
+      if (dismissed.includes(id)) return;
+      items.push({
+        id,
+        kind: "report",
+        title: monthKey.replace("-", "年") + "月度・第" + (index + 1) + "回の集計日",
+        note: reports[index].goal === "" || reports[index].goal == null ? "集計予定日です。" : "累計目標 " + reports[index].goal + "個",
+        date: dateKey,
+        time: "09:00"
+      });
+    });
   });
+
+  return items;
+}
+
+function getAllNotificationItems() {
+  const reminders = getReminderItems()
+    .filter(item => item && !item.completed)
+    .map(item => ({ ...item, kind: "reminder" }));
+  return reminders.concat(getReportReminderItems()).sort((a, b) => {
+    const aTime = new Date((a.date || "9999-12-31") + "T" + (a.time || "09:00") + ":00").getTime();
+    const bTime = new Date((b.date || "9999-12-31") + "T" + (b.time || "09:00") + ":00").getTime();
+    return aTime - bTime;
+  });
+}
+
+function getReminderDateStatus(dateKey) {
+  const date = dateFromKey(dateKey);
+  if (!date) return "日付未設定";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  date.setHours(0, 0, 0, 0);
+  const days = Math.round((date.getTime() - today.getTime()) / 86400000);
+  if (days < 0) return "期限超過";
+  if (days === 0) return "今日";
+  if (days === 1) return "明日";
+  return "あと" + days + "日";
+}
+
+function updateNotificationBadge() {
+  const button = document.getElementById("notification-button");
+  if (!button) return;
+  const items = getAllNotificationItems();
+  const today = new Date();
+  today.setHours(23, 59, 59, 999);
+  const soonCount = items.filter(item => {
+    const due = new Date((item.date || "") + "T" + (item.time || "09:00") + ":00");
+    return !Number.isNaN(due.getTime()) && due.getTime() <= today.getTime() + 2 * 86400000;
+  }).length;
+  let badge = button.querySelector(".notification-count");
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.className = "notification-count";
+    button.appendChild(badge);
+  }
+  badge.textContent = soonCount > 99 ? "99+" : String(soonCount);
+  badge.hidden = soonCount === 0;
+  button.setAttribute("aria-label", soonCount ? "通知 " + soonCount + "件" : "通知");
+  button.setAttribute("aria-expanded", String(!document.getElementById("notification-panel")?.hidden));
+}
+
+function populateReminderCustomerOptions() {
+  const select = document.getElementById("reminder-customer");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const generalOption = document.createElement("option");
+  generalOption.value = "";
+  generalOption.textContent = "顧客を指定しない";
+  select.appendChild(generalOption);
+  customers.slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ja")).forEach(customer => {
+    const option = document.createElement("option");
+    option.value = customer.id;
+    option.textContent = customer.name + (customer.memberNumber ? "（" + customer.memberNumber + "）" : "");
+    select.appendChild(option);
+  });
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+function createNotificationItem(item, container) {
+  const card = document.createElement("article");
+  card.className = "notification-item" + (item.kind === "report" ? " notification-item-report" : "");
+  const heading = document.createElement("div");
+  heading.className = "notification-item-heading";
+  const title = document.createElement("strong");
+  title.textContent = item.title || "リマインダー";
+  const status = document.createElement("span");
+  status.className = "notification-status";
+  status.textContent = getReminderDateStatus(item.date);
+  heading.append(title, status);
+  const details = document.createElement("p");
+  const customerName = item.customerName ? item.customerName + " ・ " : "";
+  details.textContent = customerName + formatReminderDate(item.date) + " " + (item.time || "09:00");
+  card.append(heading, details);
+  if (item.note) {
+    const note = document.createElement("p");
+    note.className = "notification-note";
+    note.textContent = item.note;
+    card.appendChild(note);
+  }
+  const actions = document.createElement("div");
+  actions.className = "notification-item-actions";
+  const action = document.createElement("button");
+  action.type = "button";
+  action.textContent = item.kind === "report" ? "確認済みにする" : "完了にする";
+  action.addEventListener("click", () => {
+    if (item.kind === "report") {
+      const dismissed = Array.isArray(settings.dismissedReportReminders) ? settings.dismissedReportReminders.slice() : [];
+      if (!dismissed.includes(item.id)) dismissed.push(item.id);
+      settings.dismissedReportReminders = dismissed.slice(-180);
+      saveSettings();
+    } else {
+      const reminders = getReminderItems().map(reminder => reminder.id === item.id ? { ...reminder, completed: true, completedAt: new Date().toISOString() } : reminder);
+      saveReminderItems(reminders);
+    }
+    renderNotificationCenter();
+  });
+  actions.appendChild(action);
+  if (item.kind === "reminder") {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "notification-delete-button";
+    remove.textContent = "削除";
+    remove.addEventListener("click", () => {
+      if (!confirm("このリマインダーを削除しますか？")) return;
+      saveReminderItems(getReminderItems().filter(reminder => reminder.id !== item.id));
+    });
+    actions.appendChild(remove);
+  }
+  card.appendChild(actions);
+  container.appendChild(card);
+}
+
+function renderNotificationCenter() {
+  const list = document.getElementById("notification-list");
+  if (!list) return;
+  populateReminderCustomerOptions();
+  list.replaceChildren();
+  const items = getAllNotificationItems();
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "notification-empty";
+    empty.textContent = "予定されている通知はありません。購入後の連絡予定を登録できます。";
+    list.appendChild(empty);
+  } else {
+    items.forEach(item => createNotificationItem(item, list));
+  }
+
+  const completed = getReminderItems().filter(item => item && item.completed).sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
+  if (completed.length) {
+    const completedHeading = document.createElement("h4");
+    completedHeading.className = "notification-completed-heading";
+    completedHeading.textContent = "完了済み（" + completed.length + "件）";
+    list.appendChild(completedHeading);
+    completed.slice(0, 10).forEach(item => {
+      const line = document.createElement("p");
+      line.className = "notification-completed-item";
+      line.textContent = "✓ " + (item.title || "リマインダー") + " ・ " + formatReminderDate(item.date);
+      list.appendChild(line);
+    });
+  }
+  updateNotificationBadge();
+}
+
+function openNotificationPanel(open) {
+  const panel = document.getElementById("notification-panel");
+  const button = document.getElementById("notification-button");
+  if (!panel) return;
+  panel.hidden = typeof open === "boolean" ? !open : !panel.hidden;
+  if (!panel.hidden) renderNotificationCenter();
+  if (button) button.setAttribute("aria-expanded", String(!panel.hidden));
+}
+
+function saveNewReminder(event) {
+  event.preventDefault();
+  const titleInput = document.getElementById("reminder-title");
+  const customerSelect = document.getElementById("reminder-customer");
+  const dateInput = document.getElementById("reminder-date");
+  const timeInput = document.getElementById("reminder-time");
+  const noteInput = document.getElementById("reminder-note");
+  const title = titleInput?.value.trim() || "";
+  const date = dateInput?.value || "";
+  const time = timeInput?.value || "09:00";
+  if (!title || !date) {
+    alert("タイトルと予定日を入力してください。");
+    return;
+  }
+  const customer = customers.find(item => String(item.id) === String(customerSelect?.value || ""));
+  const reminder = {
+    id: createRecordId(),
+    title,
+    customerId: customer?.id || "",
+    customerName: customer?.name || "",
+    date,
+    time,
+    note: noteInput?.value.trim() || "",
+    completed: false,
+    createdAt: new Date().toISOString()
+  };
+  saveReminderItems(getReminderItems().concat(reminder));
+  if (titleInput) titleInput.value = "購入後のフォロー連絡";
+  if (noteInput) noteInput.value = "";
+  const message = document.getElementById("reminder-save-message");
+  if (message) message.textContent = "✅ リマインダーを保存しました。";
+  renderNotificationCenter();
+  checkScheduledBrowserNotifications();
+}
+
+function browserNotificationSentKey() {
+  return "erinaBrowserNotificationsSent::" + (activeUserId || "guest");
+}
+
+function getSentBrowserNotificationIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(browserNotificationSentKey()) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function checkScheduledBrowserNotifications() {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const enabledKey = "erinaBrowserNotificationsEnabled::" + (activeUserId || "guest");
+  if (localStorage.getItem(enabledKey) !== "yes") return;
+  const now = Date.now();
+  const sentIds = getSentBrowserNotificationIds();
+  let changed = false;
+  getAllNotificationItems().forEach(item => {
+    const due = new Date((item.date || "") + "T" + (item.time || "09:00") + ":00").getTime();
+    if (!Number.isFinite(due) || due > now || due < now - 24 * 60 * 60 * 1000 || sentIds.includes(item.id)) return;
+    const body = (item.customerName ? item.customerName + " ・ " : "") + formatReminderDate(item.date) + " " + (item.time || "09:00");
+    try {
+      new Notification(item.title || "ERINA BUSINESS リマインダー", { body, tag: item.id });
+      sentIds.push(item.id);
+      changed = true;
+    } catch (error) {
+      console.warn("ブラウザ通知を表示できませんでした。", error);
+    }
+  });
+  if (changed) {
+    try { localStorage.setItem(browserNotificationSentKey(), JSON.stringify(sentIds.slice(-200))); } catch (error) {}
+  }
+}
+
+async function enableBrowserNotifications() {
+  const message = document.getElementById("browser-notification-message");
+  if (typeof Notification === "undefined") {
+    if (message) message.textContent = "このブラウザでは通知に対応していません。アプリ内の通知一覧は利用できます。";
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      const enabledKey = "erinaBrowserNotificationsEnabled::" + (activeUserId || "guest");
+      localStorage.setItem(enabledKey, "yes");
+      if (message) message.textContent = "✅ ブラウザ通知を有効にしました。アプリを開いている間、予定時刻に通知します。";
+      checkScheduledBrowserNotifications();
+    } else if (permission === "denied") {
+      if (message) message.textContent = "通知が許可されていません。端末・ブラウザの設定からERINA BUSINESSの通知を許可してください。";
+    } else {
+      if (message) message.textContent = "通知はまだ有効になっていません。";
+    }
+  } catch (error) {
+    if (message) message.textContent = "通知設定を開けませんでした。ブラウザの設定を確認してください。";
+  }
+}
+
+function setupNotificationCenter() {
+  const form = document.getElementById("reminder-form");
+  const dateInput = document.getElementById("reminder-date");
+  const timeInput = document.getElementById("reminder-time");
+  if (dateInput && !dateInput.value) dateInput.value = localDateKey(new Date());
+  if (timeInput && !timeInput.value) timeInput.value = "09:00";
+  form?.addEventListener("submit", saveNewReminder);
+  document.getElementById("notification-button")?.addEventListener("click", () => openNotificationPanel());
+  document.getElementById("notification-close")?.addEventListener("click", () => openNotificationPanel(false));
+  document.getElementById("enable-browser-notifications")?.addEventListener("click", enableBrowserNotifications);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") openNotificationPanel(false);
+  });
+  window.addEventListener("focus", () => { checkScheduledBrowserNotifications(); renderNotificationCenter(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      checkScheduledBrowserNotifications();
+      renderNotificationCenter();
+    }
+  });
+  window.setInterval(() => {
+    checkScheduledBrowserNotifications();
+    if (!document.getElementById("notification-panel")?.hidden) renderNotificationCenter();
+  }, 60 * 1000);
+  renderNotificationCenter();
+  checkScheduledBrowserNotifications();
+}
+
+
 
 /* ========================================
    19. 初期化
@@ -2448,6 +2787,7 @@ function initializeApp() {
 
   changePage("home");
 
+  setupNotificationCenter();
   console.log("ERINA BUSINESS APP 起動完了");
 }
 

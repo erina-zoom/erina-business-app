@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-data-backup-20261223";
+const SHELL_CACHE = "erina-business-shell-notification-center-20261223";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,15 +8,15 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=data-backup-20261223",
-  "./app.js?v=data-backup-20261223",
-  "./pwa.js?v=data-backup-20261223",
+  "./style.css?v=notification-center-20261223",
+  "./app.js?v=notification-center-20261223",
+  "./pwa.js?v=notification-center-20261223",
   "./supabase.js",
-  "./manifest.json?v=data-backup-20261223",
-  "./icons/erina-business.svg?v=data-backup-20261223",
-  "./icons/icon-192.png?v=data-backup-20261223",
-  "./icons/icon-512.png?v=data-backup-20261223",
-  "./icons/apple-touch-icon.png?v=data-backup-20261223"
+  "./manifest.json?v=notification-center-20261223",
+  "./icons/erina-business.svg?v=notification-center-20261223",
+  "./icons/icon-192.png?v=notification-center-20261223",
+  "./icons/icon-512.png?v=notification-center-20261223",
+  "./icons/apple-touch-icon.png?v=notification-center-20261223"
 ];
 
 self.addEventListener("install", event => {
