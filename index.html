@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=customer-summary-20261223">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=customer-summary-20261223">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=customer-summary-20261223">
-  <link rel="manifest" href="manifest.json?v=customer-summary-20261223">
+  <link rel="stylesheet" href="style.css?v=data-backup-20261223">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=data-backup-20261223">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=data-backup-20261223">
+  <link rel="manifest" href="manifest.json?v=data-backup-20261223">
 </head>
 
 <body>
@@ -545,6 +545,18 @@
         <p id="product-condition-message" aria-live="polite"></p>
       </section>
 
+
+      <section class="content-card" id="backup-section">
+        <h3>データバックアップ・書き出し</h3>
+        <p class="account-help">現在開いているアカウントの顧客・注文・月度設定・商品別価格設定を保存します。定期的にバックアップを取ることをおすすめします。</p>
+        <div class="backup-actions">
+          <button type="button" id="export-json-backup">すべてのデータをバックアップ（JSON）</button>
+          <button type="button" id="export-customer-csv">顧客一覧をCSVで保存</button>
+          <button type="button" id="export-order-csv">注文明細をCSVで保存</button>
+        </div>
+        <p id="backup-message" aria-live="polite"></p>
+      </section>
+
     </section>
 
     <!-- =========================
@@ -656,8 +668,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=customer-summary-20261223"></script>
-<script src="pwa.js?v=customer-summary-20261223"></script>
+<script src="app.js?v=data-backup-20261223"></script>
+<script src="pwa.js?v=data-backup-20261223"></script>
 
 </body>
 </html>

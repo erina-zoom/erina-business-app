@@ -1147,3 +1147,25 @@ body[data-font="extra-large"] .stat-card strong {
     min-height: 40px;
   }
 }
+
+
+/* =====================================
+   データバックアップ・CSV出力
+===================================== */
+#backup-section .backup-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+
+#backup-section .backup-actions button {
+  min-height: 48px;
+}
+
+#backup-message {
+  min-height: 1.5em;
+  margin: 14px 0 0;
+  color: var(--success);
+  font-weight: 600;
+}

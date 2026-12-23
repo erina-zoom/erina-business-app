@@ -2305,6 +2305,114 @@ document
   ?.addEventListener("change", loadMonthlySettings);
 
 /* ========================================
+   18. データバックアップ・CSV出力
+======================================== */
+
+function getBackupFileTimestamp() {
+  const now = new Date();
+  const pad = value => String(value).padStart(2, "0");
+  return String(now.getFullYear()) + pad(now.getMonth() + 1) + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes());
+}
+
+function downloadErinaFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function csvCell(value) {
+  let text = value == null ? "" : String(value);
+  const trimmed = text.trimStart();
+  if (["=", "+", "-", "@"].some(prefix => trimmed.startsWith(prefix))) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function downloadCsvFile(filename, rows) {
+  const csv = "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  downloadErinaFile(filename, csv, "text/csv;charset=utf-8");
+}
+
+function exportFullBackup() {
+  const backup = {
+    app: "ERINA BUSINESS",
+    backupVersion: 1,
+    exportedAt: new Date().toISOString(),
+    dataScope: activeUserId ? "account" : "guest-device",
+    data: {
+      customers: Array.isArray(customers) ? customers : [],
+      orders: getOrders(),
+      monthlySettings: readStorage(MONTHLY_SETTINGS_KEY, {}),
+      settings: readStorage(SETTINGS_KEY, {}),
+      closingDay: getClosingDay(),
+      productConditions: readStorage(PRODUCT_CONDITIONS_STORAGE_KEY, {})
+    }
+  };
+
+  const filename = "ERINA-BUSINESS-backup-" + getBackupFileTimestamp() + ".json";
+  downloadErinaFile(filename, JSON.stringify(backup, null, 2), "application/json;charset=utf-8");
+  const message = document.getElementById("backup-message");
+  if (message) message.textContent = "✅ 全データのバックアップを保存しました。安全な場所に保管してください。";
+}
+
+function exportCustomersCsv() {
+  const orders = getOrders();
+  const rows = [["氏名", "会員番号", "ランク", "電話番号", "住所", "購入回数", "累計個数", "累計金額", "累計ポイント", "最終購入日"]];
+
+  customers.forEach(customer => {
+    const summary = getCustomerOrderSummary(customer.id, orders);
+    rows.push([
+      customer.name, customer.memberNumber, customer.rank, customer.phone, customer.address,
+      summary.orderCount, summary.itemCount, summary.totalPrice, summary.totalPoints.toFixed(2),
+      formatCustomerOrderDate(summary.latestOrder)
+    ]);
+  });
+
+  downloadCsvFile("ERINA-BUSINESS-customers-" + getBackupFileTimestamp() + ".csv", rows);
+  const message = document.getElementById("backup-message");
+  if (message) message.textContent = "✅ 顧客一覧のCSVを保存しました。";
+}
+
+function exportOrdersCsv() {
+  const orders = getOrders().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const rows = [["注文日", "お客様名", "会員番号", "ランク", "商品名", "数量", "単価", "金額", "単価ポイント", "獲得ポイント"]];
+
+  orders.forEach(order => {
+    const items = Array.isArray(order.items) ? order.items : [];
+    if (items.length === 0) {
+      rows.push([
+        order.date, order.customerName, order.customerMemberNumber, order.rank, "",
+        order.count || order.quantity || 0, "", Number(order.totalPrice || 0), "", Number(order.points || 0)
+      ]);
+      return;
+    }
+
+    items.forEach(item => {
+      const quantity = Number(item.quantity || 0);
+      rows.push([
+        order.date, order.customerName, order.customerMemberNumber, order.rank, item.name, quantity,
+        Number(item.unitPrice || 0), Number(item.subtotal ?? Number(item.unitPrice || 0) * quantity),
+        Number(item.unitPoints || 0), Number(item.subtotalPoints ?? Number(item.unitPoints || 0) * quantity)
+      ]);
+    });
+  });
+
+  downloadCsvFile("ERINA-BUSINESS-orders-" + getBackupFileTimestamp() + ".csv", rows);
+  const message = document.getElementById("backup-message");
+  if (message) message.textContent = "✅ 注文明細のCSVを保存しました。";
+}
+
+document.getElementById("export-json-backup")?.addEventListener("click", exportFullBackup);
+document.getElementById("export-customer-csv")?.addEventListener("click", exportCustomersCsv);
+document.getElementById("export-order-csv")?.addEventListener("click", exportOrdersCsv);
+
+/* ========================================
    18. 通知ボタン
 ======================================== */
 
