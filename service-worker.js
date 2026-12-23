@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-color-themes-20261223";
+const SHELL_CACHE = "erina-business-shell-order-tools-print-20261224";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,15 +8,15 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=color-themes-20261223",
-  "./app.js?v=color-themes-20261223",
-  "./pwa.js?v=color-themes-20261223",
+  "./style.css?v=order-tools-print-20261224",
+  "./app.js?v=order-tools-print-20261224",
+  "./pwa.js?v=order-tools-print-20261224",
   "./supabase.js",
-  "./manifest.json?v=color-themes-20261223",
-  "./icons/erina-business.svg?v=color-themes-20261223",
-  "./icons/icon-192.png?v=color-themes-20261223",
-  "./icons/icon-512.png?v=color-themes-20261223",
-  "./icons/apple-touch-icon.png?v=color-themes-20261223"
+  "./manifest.json?v=order-tools-print-20261224",
+  "./icons/erina-business.svg?v=order-tools-print-20261224",
+  "./icons/icon-192.png?v=order-tools-print-20261224",
+  "./icons/icon-512.png?v=order-tools-print-20261224",
+  "./icons/apple-touch-icon.png?v=order-tools-print-20261224"
 ];
 
 self.addEventListener("install", event => {

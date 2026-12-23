@@ -1599,6 +1599,12 @@ if (order.customerMemberNumber) {
     total.textContent =
       `集計対象：${order.count || 0}個 / ${Number(order.points || 0).toFixed(2)}pt / 注文金額：${Number(order.totalPrice || 0).toLocaleString("ja-JP")}円`;
 
+    const printButton = document.createElement("button");
+    printButton.type = "button";
+    printButton.className = "print-order-button";
+    printButton.textContent = "明細を印刷・PDF保存";
+    printButton.addEventListener("click", () => printOrderReceipt(order.id));
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "この注文を削除";
@@ -1619,7 +1625,7 @@ if (order.customerMemberNumber) {
       renderCustomerOrders(customerId, container);
     });
 
-    orderCard.append(items, total, deleteButton);
+    orderCard.append(items, total, printButton, deleteButton);
     container.appendChild(orderCard);
   });
 }
@@ -2091,6 +2097,13 @@ function renderMonthlyPage() {
 
   summary.append(period, count, points);
   container.appendChild(summary);
+
+  const printMonthButton = document.createElement("button");
+  printMonthButton.type = "button";
+  printMonthButton.className = "print-monthly-button";
+  printMonthButton.textContent = "月度レポートを印刷・PDF保存";
+  printMonthButton.addEventListener("click", printMonthlyReport);
+  container.appendChild(printMonthButton);
 
   const tableWrapper = document.createElement("div");
   tableWrapper.className = "table-wrapper";
@@ -3143,109 +3156,223 @@ async function loadErinaProducts() {
   }
 }
 
+function getFavoriteProductIds() {
+  if (!Array.isArray(settings.favoriteProductIds)) settings.favoriteProductIds = [];
+  return settings.favoriteProductIds.map(String);
+}
+
+function toggleFavoriteProduct(productId) {
+  const id = String(productId);
+  const favorites = getFavoriteProductIds();
+  settings.favoriteProductIds = favorites.includes(id)
+    ? favorites.filter(value => value !== id)
+    : favorites.concat(id);
+  saveSettings();
+  renderErinaProducts();
+}
+
+let showFavoritesOnly = false;
+
+function addSelectedProductsToCart() {
+  const selectedCards = [...document.querySelectorAll("#product-list .product-card")]
+    .filter(card => card.querySelector(".bulk-product-select")?.checked);
+  if (!selectedCards.length) {
+    alert("まとめて追加する商品にチェックを入れてください。");
+    return;
+  }
+  if (!getCustomerRankForOrder()) {
+    alert("先にお客様を選択してください。");
+    return;
+  }
+
+  let added = 0;
+  const failed = [];
+  selectedCards.forEach(card => {
+    const productId = card.dataset.productId;
+    const quantityInput = card.querySelector(".product-quantity input[type=number]");
+    const quantity = Math.floor(Number(quantityInput?.value || 0));
+    const product = erinaProducts.find(item => String(item.id) === String(productId));
+    if (!product) return;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+      failed.push(product.name + "（個数を1〜999で入力）");
+      return;
+    }
+    if (addProductToCart(productId, quantity, { silent: true })) {
+      added += 1;
+      const checkbox = card.querySelector(".bulk-product-select");
+      if (checkbox) checkbox.checked = false;
+      if (quantityInput) quantityInput.value = "1";
+    } else {
+      failed.push(product.name + "（価格未登録）");
+    }
+  });
+  renderOrderCart();
+  if (added) {
+    const message = document.getElementById("order-message");
+    if (message) message.textContent = "✅ " + added + "商品をまとめてカートに追加しました。";
+  }
+  if (failed.length) alert("追加できなかった商品があります。\n" + failed.join("\n"));
+}
+
+function populateOrderCopyOptions() {
+  const select = document.getElementById("copy-order-select");
+  const button = document.getElementById("copy-previous-order-button");
+  if (!select) return;
+  const previous = select.value;
+  const customer = getCustomerRankForOrder();
+  const customerId = String(customer?.id || "");
+  const orders = getOrders()
+    .filter(order => String(order.customerId || "") === customerId && Array.isArray(order.items) && order.items.length)
+    .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
+    .slice(0, 30);
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = orders.length ? "コピーする過去の注文を選択" : "このお客様の注文履歴はありません";
+  select.appendChild(placeholder);
+  orders.forEach(order => {
+    const option = document.createElement("option");
+    option.value = String(order.id);
+    const itemCount = order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+    option.textContent = (order.date || "日付不明") + " ・ " + itemCount + "個 ・ " + Number(order.totalPrice || 0).toLocaleString("ja-JP") + "円";
+    select.appendChild(option);
+  });
+  if (orders.some(order => String(order.id) === previous)) select.value = previous;
+  if (button) button.disabled = orders.length === 0;
+}
+
+function copyPreviousOrderToCart() {
+  const select = document.getElementById("copy-order-select");
+  const order = getOrders().find(item => String(item.id) === String(select?.value || ""));
+  if (!order || !Array.isArray(order.items) || !order.items.length) {
+    alert("コピーする注文を選択してください。");
+    return;
+  }
+  if (orderCart.length && !confirm("現在のカートを置き換えて、選択した過去の注文を読み込みますか？")) return;
+  const customer = getCustomerRankForOrder();
+  if (!customer) {
+    alert("先にお客様を選択してください。");
+    return;
+  }
+  const copied = [];
+  const unavailable = [];
+  order.items.forEach(savedItem => {
+    const product = erinaProducts.find(item => String(item.id) === String(savedItem.productId));
+    const promo = isPromotionalProduct(product || savedItem);
+    const priceData = product ? getProductPrice(getEffectiveProduct(product), customer.rank) : null;
+    if (product && (!priceData || !Number.isFinite(priceData.price))) unavailable.push(savedItem.name);
+    const useCurrentPrice = Boolean(product && priceData && Number.isFinite(priceData.price));
+    copied.push({
+      productId: savedItem.productId,
+      name: product?.name || savedItem.name || "商品",
+      category: product?.category || savedItem.category || "",
+      rank: customer.rank,
+      unitPrice: useCurrentPrice ? priceData.price : Number(savedItem.unitPrice || 0),
+      unitPoints: promo ? 0 : (useCurrentPrice ? Number(priceData.points || 0) : Number(savedItem.unitPoints || 0)),
+      isPromotional: promo,
+      quantity: Math.max(1, Math.min(999, Math.floor(Number(savedItem.quantity || 1))))
+    });
+  });
+  orderCart = copied;
+  renderOrderCart();
+  const message = document.getElementById("order-message");
+  if (message) message.textContent = "✅ 過去の注文をカートにコピーしました。商品マスターにある商品は現在価格を適用しています。";
+  if (unavailable.length) alert("一部の商品は現在価格が見つからないため、前回の保存価格を引き継ぎました。\n" + unavailable.join("\n"));
+}
+
+document.getElementById("favorites-filter-toggle")?.addEventListener("click", () => {
+  showFavoritesOnly = !showFavoritesOnly;
+  const button = document.getElementById("favorites-filter-toggle");
+  if (button) {
+    button.classList.toggle("active", showFavoritesOnly);
+    button.textContent = showFavoritesOnly ? "★ お気に入り表示中" : "☆ お気に入りだけ表示";
+  }
+  renderErinaProducts();
+});
+
 function renderErinaProducts() {
   const productList = document.getElementById("product-list");
   const searchInput = document.getElementById("product-search");
   const categoryFilter = document.getElementById("product-category-filter");
-
   if (!productList) return;
 
   const keyword = searchInput?.value.trim().toLowerCase() || "";
   const selectedCategory = categoryFilter?.value || "";
-
   const customer = getCustomerRankForOrder();
   const selectedRank = customer?.rank || "おすすめ";
-
+  const favorites = getFavoriteProductIds();
   const filteredProducts = erinaProducts.filter(product => {
-    const matchesKeyword =
-      (product.name || "").toLowerCase().includes(keyword);
-
-    const matchesCategory =
-      !selectedCategory || product.category === selectedCategory;
-
-    return matchesKeyword && matchesCategory;
+    const matchesKeyword = (product.name || "").toLowerCase().includes(keyword);
+    const matchesCategory = !selectedCategory || product.category === selectedCategory;
+    const matchesFavorite = !showFavoritesOnly || favorites.includes(String(product.id));
+    return matchesKeyword && matchesCategory && matchesFavorite;
   });
 
   productList.replaceChildren();
-
   if (filteredProducts.length === 0) {
-    productList.textContent = "該当する商品がありません。";
+    productList.textContent = showFavoritesOnly ? "お気に入り商品がありません。商品カードの☆ボタンから登録できます。" : "該当する商品がありません。";
     return;
   }
 
   filteredProducts.forEach(product => {
     const card = document.createElement("div");
     card.className = "product-card";
+    card.dataset.productId = String(product.id);
 
-    // 商品画像
-if (product.image_url) {
-  const image = document.createElement("img");
+    if (product.image_url) {
+      const image = document.createElement("img");
+      image.src = product.image_url;
+      image.alt = product.name || "商品画像";
+      image.className = "product-image";
+      image.loading = "lazy";
+      image.onerror = () => image.remove();
+      card.appendChild(image);
+    }
 
-  image.src = product.image_url;
-  image.alt = product.name || "商品画像";
-  image.className = "product-image";
-  image.loading = "lazy";
-
-  image.onerror = () => {
-    image.remove();
-  };
-
-  card.appendChild(image);
-}
-
-    // 商品名
     const name = document.createElement("h3");
     name.textContent = product.name;
+    const favoriteButton = document.createElement("button");
+    favoriteButton.type = "button";
+    favoriteButton.className = "product-favorite-button";
+    const isFavorite = favorites.includes(String(product.id));
+    favoriteButton.textContent = isFavorite ? "★ お気に入り" : "☆ お気に入り";
+    favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+    favoriteButton.addEventListener("click", () => toggleFavoriteProduct(product.id));
 
-    // カテゴリー
     const category = document.createElement("p");
     category.className = "product-category";
     category.textContent = product.category || "";
 
-    // 選択中ランクの価格
     const effectiveProduct = getEffectiveProduct(product);
     const selectedPrice = getProductPrice(effectiveProduct, selectedRank);
-
     const mainPrice = document.createElement("div");
     mainPrice.className = "product-price";
-
     if (selectedPrice) {
-      mainPrice.textContent =
-        `${selectedPrice.price.toLocaleString("ja-JP")}円`;
-
+      mainPrice.textContent = selectedPrice.price.toLocaleString("ja-JP") + "円";
       const points = document.createElement("p");
-      points.textContent = isPromotionalProduct(product)
-        ? "販促品（個数・ポイント対象外）"
-        : `${selectedPrice.points}pt`;
+      points.textContent = isPromotionalProduct(product) ? "販促品（個数・ポイント対象外）" : selectedPrice.points + "pt";
       mainPrice.appendChild(points);
     } else {
       mainPrice.textContent = "価格未登録";
     }
 
-    // 他ランクの価格詳細
     const details = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "他のランクの価格を見る";
-
+    const detailSummary = document.createElement("summary");
+    detailSummary.textContent = "他のランクの価格を見る";
     const priceList = document.createElement("div");
-
     if (Array.isArray(effectiveProduct.prices) && effectiveProduct.prices.length > 0) {
       effectiveProduct.prices.forEach(price => {
         const row = document.createElement("p");
         row.textContent = isPromotionalProduct(product)
-          ? `${price.rank_name}：${Number(price.price).toLocaleString("ja-JP")}円（販促品・個数/pt対象外）`
-          : `${price.rank_name}：${Number(price.price).toLocaleString("ja-JP")}円 / ${price.points || 0}pt`;
-
+          ? price.rank_name + "：" + Number(price.price).toLocaleString("ja-JP") + "円（販促品・個数/pt対象外）"
+          : price.rank_name + "：" + Number(price.price).toLocaleString("ja-JP") + "円 / " + (price.points || 0) + "pt";
         priceList.appendChild(row);
       });
     } else {
       priceList.textContent = "価格設定がありません。";
     }
-
-    details.append(summary, priceList);
-
-    // 商品詳細リンク
-    card.append(name, category, mainPrice, details);
+    details.append(detailSummary, priceList);
+    card.append(name, favoriteButton, category, mainPrice, details);
 
     if (product.product_url) {
       const link = document.createElement("a");
@@ -3256,45 +3383,42 @@ if (product.image_url) {
       card.appendChild(link);
     }
 
-    // 個数選択
     const quantityArea = document.createElement("div");
     quantityArea.className = "product-quantity";
-
+    const bulkLabel = document.createElement("label");
+    bulkLabel.className = "bulk-product-label";
+    const bulkCheckbox = document.createElement("input");
+    bulkCheckbox.type = "checkbox";
+    bulkCheckbox.className = "bulk-product-select";
+    bulkCheckbox.value = String(product.id);
+    bulkCheckbox.setAttribute("aria-label", product.name + "をまとめて追加する");
+    bulkLabel.append(bulkCheckbox, document.createTextNode("まとめて追加"));
     const quantityLabel = document.createElement("label");
     quantityLabel.textContent = "個数";
-
     const quantityInput = document.createElement("input");
     quantityInput.type = "number";
     quantityInput.min = "1";
     quantityInput.max = "999";
     quantityInput.value = "1";
-    quantityInput.setAttribute("aria-label", `${product.name}の個数`);
+    quantityInput.setAttribute("aria-label", product.name + "の個数");
+    quantityArea.append(bulkLabel, quantityLabel, quantityInput);
 
-    quantityArea.append(quantityLabel, quantityInput);
-
-    // カート追加
     const addButton = document.createElement("button");
     addButton.type = "button";
     addButton.className = "add-to-cart-button";
     addButton.textContent = "＋ カートに追加";
-
     addButton.addEventListener("click", () => {
       const quantity = Math.floor(Number(quantityInput.value));
-
       if (!Number.isFinite(quantity) || quantity < 1 || quantity > 999) {
         alert("個数は1〜999の範囲で入力してください。");
         return;
       }
-
-      addProductToCart(product.id, quantity);
-      quantityInput.value = "1";
+      if (addProductToCart(product.id, quantity)) quantityInput.value = "1";
     });
-
     card.append(quantityArea, addButton);
     productList.appendChild(card);
   });
 }
-
 // 商品検索
 document.getElementById("product-search")
   ?.addEventListener("input", renderErinaProducts);
@@ -3469,47 +3593,40 @@ function renderOrderCustomerOptions() {
   }
 }
 
-function addProductToCart(productId, quantity = 1) {
-  const product = erinaProducts.find(item =>
-    String(item.id) === String(productId)
-  );
-
-  if (!product) return;
+function addProductToCart(productId, quantity = 1, options = {}) {
+  const product = erinaProducts.find(item => String(item.id) === String(productId));
+  if (!product) return false;
 
   const customer = getCustomerRankForOrder();
-
   if (!customer) {
-    alert("お客様を選び直してください。");
-    return;
+    if (!options.silent) alert("お客様を選び直してください。");
+    return false;
   }
 
   const priceData = getProductPrice(getEffectiveProduct(product), customer.rank);
-
   if (!priceData || !Number.isFinite(priceData.price)) {
-    alert(`${product.name} の${customer.rank}価格が登録されていません。`);
-    return;
+    if (!options.silent) alert(`${product.name} の${customer.rank}価格が登録されていません。`);
+    return false;
   }
 
-  const existing = orderCart.find(item =>
-    String(item.productId) === String(product.id)
-  );
-
- if (existing) {
-  existing.quantity += quantity;
-} else {
-  orderCart.push({
-    productId: product.id,
-    name: product.name,
-    category: product.category || "",
-    rank: customer.rank,
-    unitPrice: priceData.price,
-    unitPoints: priceData.isPromotional ? 0 : priceData.points,
-    isPromotional: Boolean(priceData.isPromotional || isPromotionalProduct(product)),
-    quantity: quantity
-  });
-}
+  const existing = orderCart.find(item => String(item.productId) === String(product.id));
+  if (existing) {
+    existing.quantity += quantity;
+  } else {
+    orderCart.push({
+      productId: product.id,
+      name: product.name,
+      category: product.category || "",
+      rank: customer.rank,
+      unitPrice: priceData.price,
+      unitPoints: priceData.isPromotional ? 0 : priceData.points,
+      isPromotional: Boolean(priceData.isPromotional || isPromotionalProduct(product)),
+      quantity
+    });
+  }
 
   renderOrderCart();
+  return true;
 }
 
 function renderOrderCart() {
@@ -3662,6 +3779,138 @@ function saveNewOrder() {
   alert("注文を保存しました！");
 }
 
+function printDocument(title, subtitle) {
+  const existing = document.getElementById("erina-print-root");
+  if (existing) existing.remove();
+  const root = document.createElement("main");
+  root.id = "erina-print-root";
+  root.className = "erina-print-root";
+  const heading = document.createElement("h1");
+  heading.textContent = title;
+  root.appendChild(heading);
+  if (subtitle) {
+    const sub = document.createElement("p");
+    sub.className = "print-subtitle";
+    sub.textContent = subtitle;
+    root.appendChild(sub);
+  }
+  const brand = document.createElement("p");
+  brand.className = "print-brand";
+  brand.textContent = "ERINA BUSINESS";
+  root.appendChild(brand);
+  document.body.appendChild(root);
+  return root;
+}
+
+function appendPrintTable(root, headers, rows) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "print-table-wrapper";
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  headers.forEach(value => {
+    const cell = document.createElement("th");
+    cell.textContent = value;
+    headRow.appendChild(cell);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = document.createElement("tbody");
+  rows.forEach(rowValues => {
+    const row = document.createElement("tr");
+    rowValues.forEach(value => {
+      const cell = document.createElement("td");
+      cell.textContent = value == null ? "" : String(value);
+      row.appendChild(cell);
+    });
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+  wrapper.appendChild(table);
+  root.appendChild(wrapper);
+}
+
+function appendPrintInfo(root, label, value) {
+  const line = document.createElement("p");
+  line.className = "print-info-line";
+  const strong = document.createElement("strong");
+  strong.textContent = label + "：";
+  const span = document.createElement("span");
+  span.textContent = value == null ? "" : String(value);
+  line.append(strong, span);
+  root.appendChild(line);
+}
+
+function finishPrintDocument(root) {
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    root.remove();
+  };
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.setTimeout(cleanup, 60000);
+  window.print();
+}
+
+function printOrderReceipt(orderId) {
+  const order = getOrders().find(item => String(item.id) === String(orderId));
+  if (!order) { alert("注文が見つかりません。"); return; }
+  const root = printDocument("注文明細", order.date || "日付未設定");
+  appendPrintInfo(root, "お客様", order.customerName || "一般購入");
+  if (order.customerMemberNumber) appendPrintInfo(root, "会員番号", order.customerMemberNumber);
+  appendPrintInfo(root, "ランク", order.rank || "未設定");
+  const rows = (Array.isArray(order.items) ? order.items : []).map(item => {
+    const promo = isPromotionalProduct(item);
+    const quantity = Number(item.quantity || 0);
+    const unitPrice = Number(item.unitPrice || 0);
+    const subtotal = Number(item.subtotal ?? unitPrice * quantity);
+    return [item.name || "商品", promo ? "販促品（集計対象外）" : "通常商品", quantity + "個", unitPrice.toLocaleString("ja-JP") + "円", subtotal.toLocaleString("ja-JP") + "円"];
+  });
+  appendPrintTable(root, ["商品名", "区分", "数量", "単価", "金額"], rows);
+  appendPrintInfo(root, "集計対象個数", Number(order.count || 0) + "個");
+  appendPrintInfo(root, "獲得ポイント", Number(order.points || 0).toFixed(2) + "pt");
+  appendPrintInfo(root, "注文合計金額", Number(order.totalPrice || 0).toLocaleString("ja-JP") + "円");
+  finishPrintDocument(root);
+}
+
+function printMonthlyReport() {
+  const data = getMonthSettings(selectedMonth);
+  const closingDay = getValidMonthClosingDay(data);
+  const range = getMonthDateRange(selectedMonth, closingDay);
+  const orders = getOrders().filter(order => {
+    const date = getOrderDate(order);
+    return date && date >= range.start && date <= range.end;
+  }).sort((a, b) => new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt));
+  const totals = getOrderTotals(selectedMonth, closingDay);
+  const root = printDocument("月度実績レポート", formatMonthLabel(selectedMonth));
+  appendPrintInfo(root, "対象期間", formatDate(range.start) + " ～ " + formatDate(range.end));
+  appendPrintInfo(root, "販売個数", totals.count + "個 / 目標 " + Number(data.goalCount || 0) + "個");
+  appendPrintInfo(root, "獲得ポイント", totals.points.toFixed(2) + "pt / 目標 " + Number(data.goalPoints || 0) + "pt");
+  appendPrintInfo(root, "注文金額合計", orders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0).toLocaleString("ja-JP") + "円");
+  const reports = Array.isArray(data.reports) ? data.reports : [];
+  const reportDates = getReportDates(selectedMonth, reports, closingDay);
+  const reportRows = reports.slice(0, 6).map((report, index) => {
+    const result = getReportTotals(selectedMonth, reportDates[index], closingDay);
+    return ["第" + (index + 1) + "回", reportDates[index] ? formatDate(reportDates[index]) : "未設定", report.goal == null || report.goal === "" ? "未設定" : report.goal + "個", result.count + "個", result.points.toFixed(2) + "pt"];
+  });
+  appendPrintTable(root, ["集計回", "集計日", "累計目標", "実績個数", "実績pt"], reportRows);
+  const orderRows = [];
+  orders.forEach(order => {
+    (Array.isArray(order.items) ? order.items : []).forEach(item => {
+      const promo = isPromotionalProduct(item);
+      const quantity = Number(item.quantity || 0);
+      const subtotal = Number(item.subtotal ?? Number(item.unitPrice || 0) * quantity);
+      orderRows.push([order.date || "", order.customerName || "一般購入", item.name || "商品", promo ? "販促品・集計対象外" : "通常商品", quantity + "個", subtotal.toLocaleString("ja-JP") + "円"]);
+    });
+  });
+  const detailHeading = document.createElement("h2");
+  detailHeading.textContent = "注文明細";
+  root.appendChild(detailHeading);
+  appendPrintTable(root, ["注文日", "お客様", "商品名", "区分", "数量", "金額"], orderRows);
+  finishPrintDocument(root);
+}
+
 function setupOrderFeature() {
   const dateInput = document.getElementById("order-date");
 
@@ -3683,6 +3932,7 @@ function setupOrderFeature() {
   ?.addEventListener("change", () => {
     orderCart = [];
     renderOrderCart();
+    populateOrderCopyOptions();
     renderErinaProducts();
   });
   // 注文ランク変更時
@@ -3696,6 +3946,17 @@ document.getElementById("order-rank")
   document.getElementById("save-order-button")
     ?.addEventListener("click", saveNewOrder);
 
+  document.getElementById("add-selected-products-button")
+    ?.addEventListener("click", addSelectedProductsToCart);
+  document.getElementById("copy-previous-order-button")
+    ?.addEventListener("click", copyPreviousOrderToCart);
+  document.getElementById("copy-order-select")
+    ?.addEventListener("change", () => {
+      const button = document.getElementById("copy-previous-order-button");
+      if (button) button.disabled = !document.getElementById("copy-order-select")?.value;
+    });
+
+  populateOrderCopyOptions();
   renderErinaProducts();
 }
 

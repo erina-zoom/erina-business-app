@@ -1483,3 +1483,205 @@ body[data-theme="lavender"] .welcome-card {
 body[data-theme="mint"] .welcome-card {
   background: linear-gradient(135deg, #5b9789, #8fc2b1);
 }
+
+
+/* =====================================
+   注文入力の効率化
+===================================== */
+.order-product-tools {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+  margin: 14px 0;
+  border-radius: 12px;
+  background: var(--primary-light);
+}
+
+.order-product-tools p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.order-product-tools button,
+.order-copy-group button,
+.print-order-button,
+.print-monthly-button {
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+#favorites-filter-toggle.active {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--surface);
+}
+
+.product-favorite-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 34px;
+  margin: 0 0 8px;
+  padding: 5px 10px;
+  color: var(--primary);
+  background: var(--primary-light);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.product-favorite-button[aria-pressed="true"] {
+  color: #9b6b2e;
+  background: #fff4d8;
+  border-color: #ead6a1;
+}
+
+.bulk-product-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bulk-product-label input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.product-quantity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.order-copy-group {
+  padding: 13px;
+  border-radius: 11px;
+  background: var(--background);
+}
+
+.order-copy-group button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.print-order-button,
+.print-monthly-button {
+  display: inline-flex;
+  margin: 8px 8px 8px 0;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =====================================
+   印刷・PDF保存
+===================================== */
+.erina-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body > *:not(#erina-print-root) {
+    display: none !important;
+  }
+
+  #erina-print-root {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: #1f2937;
+    background: #fff;
+    font-family: "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+
+  #erina-print-root h1 {
+    margin: 0 0 4mm;
+    padding-bottom: 3mm;
+    border-bottom: 2px solid #374151;
+    font-size: 20pt;
+  }
+
+  #erina-print-root h2 {
+    margin: 8mm 0 3mm;
+    font-size: 14pt;
+  }
+
+  #erina-print-root .print-subtitle {
+    margin: 0 0 2mm;
+    font-size: 12pt;
+    font-weight: 700;
+  }
+
+  #erina-print-root .print-brand {
+    margin: 0 0 6mm;
+    color: #6b7280;
+    font-size: 9pt;
+    letter-spacing: .12em;
+  }
+
+  #erina-print-root .print-info-line {
+    margin: 2mm 0;
+    break-inside: avoid;
+  }
+
+  #erina-print-root .print-table-wrapper {
+    width: 100%;
+    margin: 4mm 0 6mm;
+  }
+
+  #erina-print-root table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+
+  #erina-print-root th,
+  #erina-print-root td {
+    padding: 2.5mm 2mm;
+    border: 1px solid #d1d5db;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  #erina-print-root th {
+    color: #111827;
+    background: #f3f4f6 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  #erina-print-root tr {
+    break-inside: avoid;
+  }
+}
+
+@media (max-width: 600px) {
+  .order-product-tools button,
+  .order-copy-group button,
+  .print-order-button,
+  .print-monthly-button {
+    width: 100%;
+  }
+}

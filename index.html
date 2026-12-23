@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=color-themes-20261223">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=color-themes-20261223">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=color-themes-20261223">
-  <link rel="manifest" href="manifest.json?v=color-themes-20261223">
+  <link rel="stylesheet" href="style.css?v=order-tools-print-20261224">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=order-tools-print-20261224">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=order-tools-print-20261224">
+  <link rel="manifest" href="manifest.json?v=order-tools-print-20261224">
 </head>
 
 <body>
@@ -258,6 +258,15 @@
           <small>通常は自動設定のまま使用してください。昇格時などは変更できます。</small>
         </div>
 
+        <div class="form-group order-copy-group">
+          <label for="copy-order-select">過去の注文をコピー</label>
+          <select id="copy-order-select">
+            <option value="">このお客様の注文履歴を読み込み中...</option>
+          </select>
+          <button type="button" id="copy-previous-order-button" disabled>選択した注文をカートにコピー</button>
+          <small>商品マスターに登録中の商品は現在価格に更新してコピーします。</small>
+        </div>
+
         <div class="form-group">
           <label for="order-date">注文日</label>
           <input type="date" id="order-date">
@@ -281,6 +290,12 @@
         </select>
 
         <p id="product-count">商品を読み込み中...</p>
+
+        <div class="order-product-tools">
+          <button type="button" id="favorites-filter-toggle">☆ お気に入りだけ表示</button>
+          <p>商品にチェックを入れて、個数を指定すると複数商品をまとめて追加できます。</p>
+          <button type="button" id="add-selected-products-button">選択した商品をまとめてカートに追加</button>
+        </div>
 
         <div id="product-list">
           <p>商品一覧を準備しています。</p>
@@ -741,8 +756,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=color-themes-20261223"></script>
-<script src="pwa.js?v=color-themes-20261223"></script>
+<script src="app.js?v=order-tools-print-20261224"></script>
+<script src="pwa.js?v=order-tools-print-20261224"></script>
 
 </body>
 </html>
