@@ -21,11 +21,22 @@ function codeFor(item){
  return "";
 }
 function fmtDate(v){const m=String(v||"").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?m[1]+"年"+Number(m[2])+"月"+Number(m[3])+"日":String(v||"");}
+function formatMemberNumber(value){
+ const digits=String(value||"").replace(/\D/g,"");
+ if(digits.length===9)return digits.slice(0,2)+"-"+digits.slice(2,4)+"-"+digits.slice(4,9);
+ if(digits.length>9)return digits.slice(0,2)+"-"+digits.slice(2,4)+"-"+digits.slice(4,9);
+ return String(value||"");
+}
+function formatPhoneNumber(value){
+ const digits=String(value||"").replace(/\D/g,"");
+ const match=digits.match(/^(080|090)(\d{4})(\d{4})$/);
+ return match?{area:match[1],first:match[2],last:match[3],formatted:true}:{area:"",first:"",last:"",formatted:false,raw:String(value||"")};
+}
 function putText(ctx,s,l,t,v,x,y,w,fs,align){
  if(v===null||v===undefined||String(v)==="")return;
- const txt=String(v),max=w*s,family='" "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+ const txt=String(v),max=w*s,family='"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
  let size=fs*s;ctx.textAlign=align||"left";ctx.textBaseline="middle";ctx.fillStyle="#171313";ctx.font="500 "+size+"px "+family;
- while(ctx.measureText(txt).width>max&&size>9*s){size-=.5*s;ctx.font="500 "+size+"px "+family;}
+ while(ctx.measureText(txt).width>max&&size>10*s){size-=.5*s;ctx.font="500 "+size+"px "+family;}
  ctx.fillText(txt,l+x*s,t+y*s,max);
 }
 function createFormPage(order,image){
@@ -34,10 +45,24 @@ function createFormPage(order,image){
  const scale=Math.min(c.width/image.naturalWidth,c.height/image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale,left=(c.width-w)/2,top=(c.height-h)/2;
  ctx.drawImage(image,left,top,w,h);const s=w/REF_W;
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
- putText(ctx,s,left,top,customer.name||order.customerName||"",145,181,360,16);
- putText(ctx,s,left,top,customer.memberNumber||order.customerMemberNumber||"",145,207,330,14);
- putText(ctx,s,left,top,customer.address||order.customerAddress||"",145,246,375,13);
- putText(ctx,s,left,top,customer.phone||order.customerPhone||"",190,270,250,13);
+ const customerName=order.customerName||customer.name||"";
+ const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
+ const customerAddress=order.customerAddress||customer.address||"";
+ const phone=formatPhoneNumber(order.customerPhone||customer.phone||"");
+
+ // お客様氏名・会員番号・住所はラベルの右側に、帳票本文と同程度の大きさで配置。
+ putText(ctx,s,left,top,customerName,205,181,330,23,"left");
+ putText(ctx,s,left,top,memberNumber,205,207,300,20,"left");
+ putText(ctx,s,left,top,customerAddress,205,246,330,18,"left");
+
+ // 携帯番号は（080）1234-5678の形に分け、先頭3桁だけを括弧内へ配置。
+ if(phone.formatted){
+  putText(ctx,s,left,top,phone.area,320,270,45,19,"center");
+  putText(ctx,s,left,top,phone.first,590,270,62,19,"center");
+  putText(ctx,s,left,top,phone.last,665,270,62,19,"center");
+ }else{
+  putText(ctx,s,left,top,phone.raw,205,270,500,18,"left");
+ }
  const fixed=[],extra=[];
  (Array.isArray(order.items)?order.items:[]).forEach(item=>{
   const promo=API.isPromotionalProduct(item),code=codeFor(item),qty=Math.max(0,Number(item.quantity||0)),unit=Number(item.unitPrice||0),amount=Number(item.subtotal!==undefined?item.subtotal:unit*qty),p=findProduct(item);
@@ -48,16 +73,16 @@ function createFormPage(order,image){
  fixed.forEach(row=>{
   const k=norm(row.code);let side="left",i=leftMap.get(k);if(i===undefined){side="right";i=rightMap.get(k);}if(i===undefined){extra.push(row);return;}
   const y=(ROWS[i]+ROWS[i+1])/2,col=side==="left"?{unit:356,qty:405,amount:462,pt:521}:{unit:835,qty:883,amount:943,pt:1004};
-  putText(ctx,s,left,top,row.unit.toLocaleString("ja-JP"),col.unit,y,55,12,"center");
-  putText(ctx,s,left,top,String(row.qty),col.qty,y,40,12,"center");
-  putText(ctx,s,left,top,row.amount.toLocaleString("ja-JP"),col.amount,y,72,12,"center");
-  putText(ctx,s,left,top,row.points?String(Number(row.points.toFixed(2))):"0",col.pt,y,38,12,"center");
+  putText(ctx,s,left,top,row.unit.toLocaleString("ja-JP"),col.unit,y,55,15,"center");
+  putText(ctx,s,left,top,String(row.qty),col.qty,y,40,15,"center");
+  putText(ctx,s,left,top,row.amount.toLocaleString("ja-JP"),col.amount,y,72,15,"center");
+  putText(ctx,s,left,top,row.points?String(Number(row.points.toFixed(2))):"0",col.pt,y,38,14,"center");
  });
  const slots=[{code:95,name:245,point:380,qty:422,amount:500,y:333},{code:95,name:245,point:380,qty:422,amount:500,y:384},{code:590,name:730,point:860,qty:900,amount:970,y:333},{code:590,name:730,point:860,qty:900,amount:970,y:384}];
- extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,12,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,12,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,12,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,12,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,12,"center");});
- putText(ctx,s,left,top,fmtDate(order.date),390,1177,170,13,"center");
- putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),984,1147,75,14,"right");
- putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),984,1177,100,15,"right");
+ extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,14,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,15,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,14,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,15,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,15,"center");});
+ putText(ctx,s,left,top,fmtDate(order.date),390,1177,170,17,"center");
+ putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),984,1147,75,17,"right");
+ putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),984,1177,100,18,"right");
  return {canvas:c,extra};
 }
 function createSupplement(order,rows,page){
