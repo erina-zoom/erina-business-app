@@ -1400,3 +1400,86 @@ body[data-font="extra-large"] .stat-card strong {
   color: var(--muted);
   font-size: 12px;
 }
+
+
+/* =====================================
+   追加デザインテーマ
+===================================== */
+body[data-theme="sakura"] {
+  --primary: #c77f9d;
+  --primary-light: #faeaf1;
+  --background: #fff7fa;
+  --surface: #ffffff;
+  --text: #49343e;
+  --muted: #947b87;
+  --border: #f0dce5;
+  --success: #609778;
+}
+
+body[data-theme="lavender"] {
+  --primary: #887bb7;
+  --primary-light: #efedfa;
+  --background: #f8f7fd;
+  --surface: #ffffff;
+  --text: #3f3a52;
+  --muted: #827c99;
+  --border: #e6e1f2;
+  --success: #5b987f;
+}
+
+body[data-theme="mint"] {
+  --primary: #5b9789;
+  --primary-light: #e7f3ef;
+  --background: #f4faf7;
+  --surface: #ffffff;
+  --text: #30473f;
+  --muted: #788f86;
+  --border: #dcebe5;
+  --success: #47866c;
+}
+
+/* テーマ選択ボタンの色見本 */
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 9px;
+}
+
+.theme-options .theme-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 46px;
+  padding: 9px 12px;
+  text-align: left;
+  border-radius: 11px;
+}
+
+.theme-swatch {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(40, 40, 40, .12);
+  border-radius: 50%;
+  background: #2457a6;
+}
+
+.theme-option[data-theme="dark"] .theme-swatch { background: #26364f; }
+.theme-option[data-theme="luxury"] .theme-swatch { background: #a47b36; }
+.theme-option[data-theme="natural"] .theme-swatch { background: #54866c; }
+.theme-option[data-theme="sakura"] .theme-swatch { background: #e9a9c1; }
+.theme-option[data-theme="lavender"] .theme-swatch { background: #b1a4dc; }
+.theme-option[data-theme="mint"] .theme-swatch { background: #91c8b6; }
+
+body[data-theme="sakura"] .welcome-card {
+  background: linear-gradient(135deg, #c77f9d, #e7a8bf);
+}
+
+body[data-theme="lavender"] .welcome-card {
+  background: linear-gradient(135deg, #887bb7, #afa4d4);
+}
+
+body[data-theme="mint"] .welcome-card {
+  background: linear-gradient(135deg, #5b9789, #8fc2b1);
+}

@@ -1237,7 +1237,10 @@ function applyTheme(theme) {
     "simple",
     "dark",
     "luxury",
-    "natural"
+    "natural",
+    "sakura",
+    "lavender",
+    "mint"
   ];
 
   if (!availableThemes.includes(theme)) {
