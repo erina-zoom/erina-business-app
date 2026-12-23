@@ -1062,3 +1062,88 @@ body[data-font="extra-large"] .stat-card strong {
     font-size: 12px;
   }
 }
+
+
+/* =====================================
+   顧客一覧：購入実績サマリー
+===================================== */
+.customer-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.customer-info {
+  min-width: 0;
+}
+
+.customer-summary {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.customer-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--background);
+}
+
+.customer-summary-item span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.customer-summary-item strong {
+  color: var(--text);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.customer-summary-last {
+  grid-column: 1 / -1;
+}
+
+.customer-history-toggle {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.customer-card-general {
+  margin-bottom: 10px;
+  padding-bottom: 16px;
+}
+
+.customer-order-history {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 650px) {
+  .customer-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .customer-summary-item strong {
+    font-size: 14px;
+  }
+
+  .customer-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .customer-actions button {
+    min-height: 40px;
+  }
+}

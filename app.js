@@ -1320,144 +1320,177 @@ function saveCustomers() {
 
 
 
+function getCustomerOrderSummary(customerId, allOrders = getOrders()) {
+  const targetId = String(customerId || "");
+  const orders = allOrders.filter(order => String(order.customerId || "") === targetId);
+  const summary = { orderCount: orders.length, itemCount: 0, totalPrice: 0, totalPoints: 0, latestOrder: null };
+
+  orders.forEach(order => {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemCount = items.length
+      ? items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity || 0)), 0)
+      : Math.max(0, Number(order.count ?? order.quantity ?? 0));
+    const storedPrice = Number(order.totalPrice);
+    const orderPrice = order.totalPrice != null && Number.isFinite(storedPrice)
+      ? storedPrice
+      : items.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0);
+    const storedPoints = Number(order.points);
+    const orderPoints = order.points != null && Number.isFinite(storedPoints)
+      ? storedPoints
+      : items.reduce((sum, item) => sum + Number(item.unitPoints || 0) * Number(item.quantity || 0), 0);
+
+    summary.itemCount += itemCount;
+    summary.totalPrice += Math.max(0, orderPrice);
+    summary.totalPoints += Math.max(0, orderPoints);
+
+    const orderDate = getOrderDate(order);
+    const latestDate = summary.latestOrder ? getOrderDate(summary.latestOrder) : null;
+    if (orderDate && (!latestDate || orderDate > latestDate)) summary.latestOrder = order;
+  });
+
+  return summary;
+}
+
+function formatCustomerOrderDate(order) {
+  if (!order) return "購入履歴なし";
+  const value = String(order.date || order.createdAt || "");
+  const parts = value.slice(0, 10).split("-");
+  if (parts.length === 3 && parts.every(part => /^\d+$/.test(part))) {
+    return parts[0] + "/" + Number(parts[1]) + "/" + Number(parts[2]);
+  }
+  return value || "日付未設定";
+}
+
+function appendCustomerSummary(container, summary) {
+  const summaryArea = document.createElement("div");
+  summaryArea.className = "customer-summary";
+  const entries = [
+    ["購入回数", summary.orderCount + "回"],
+    ["累計個数", summary.itemCount.toLocaleString("ja-JP") + "個"],
+    ["累計金額", summary.totalPrice.toLocaleString("ja-JP") + "円"],
+    ["累計ポイント", summary.totalPoints.toFixed(2) + "pt"],
+    ["最終購入日", formatCustomerOrderDate(summary.latestOrder)]
+  ];
+
+  entries.forEach((entry, index) => {
+    const item = document.createElement("div");
+    item.className = index === 4 ? "customer-summary-item customer-summary-last" : "customer-summary-item";
+    const label = document.createElement("span");
+    label.textContent = entry[0];
+    const value = document.createElement("strong");
+    value.textContent = entry[1];
+    item.append(label, value);
+    summaryArea.appendChild(item);
+  });
+  container.appendChild(summaryArea);
+}
+
 function renderCustomers() {
   const list = document.getElementById("customer-list");
   const search = document.getElementById("customer-search");
-
   if (!list) return;
 
-  const keyword = search?.value.trim().toLowerCase() || "";
-
-  const filtered = customers.filter(customer =>
-    String(customer.name || "").toLowerCase().includes(keyword)
-  );
+  const keyword = search?.value.trim().toLocaleLowerCase("ja-JP") || "";
+  const allOrders = getOrders();
+  const filtered = customers.filter(customer => {
+    const searchableValues = [customer.name, customer.memberNumber, customer.rank, customer.phone];
+    return searchableValues.some(value => String(value || "").toLocaleLowerCase("ja-JP").includes(keyword));
+  });
 
   list.replaceChildren();
 
   // 一般購入（会員登録なし）の注文履歴
   const generalCard = document.createElement("div");
-  generalCard.className = "customer-card";
-
+  generalCard.className = "customer-card customer-card-general";
+  const generalInfo = document.createElement("div");
+  generalInfo.className = "customer-info";
   const generalTitle = document.createElement("strong");
   generalTitle.textContent = "一般購入（会員登録なし）";
+  generalInfo.appendChild(generalTitle);
+  generalCard.appendChild(generalInfo);
+  appendCustomerSummary(generalCard, getCustomerOrderSummary("", allOrders));
 
   const generalHistoryButton = document.createElement("button");
   generalHistoryButton.type = "button";
+  generalHistoryButton.className = "customer-history-toggle";
   generalHistoryButton.textContent = "一般購入の注文履歴を見る";
-
   const generalHistoryArea = document.createElement("div");
   generalHistoryArea.className = "customer-order-history";
   generalHistoryArea.hidden = true;
-
   generalHistoryButton.addEventListener("click", () => {
     generalHistoryArea.hidden = !generalHistoryArea.hidden;
-
-    generalHistoryButton.textContent = generalHistoryArea.hidden
-      ? "一般購入の注文履歴を見る"
-      : "注文履歴を閉じる";
-
-    if (!generalHistoryArea.hidden) {
-      renderCustomerOrders("", generalHistoryArea);
-    }
+    generalHistoryButton.textContent = generalHistoryArea.hidden ? "一般購入の注文履歴を見る" : "注文履歴を閉じる";
+    if (!generalHistoryArea.hidden) renderCustomerOrders("", generalHistoryArea);
   });
-
-  generalCard.append(
-    generalTitle,
-    generalHistoryButton,
-    generalHistoryArea
-  );
-
+  generalCard.append(generalHistoryButton, generalHistoryArea);
   list.appendChild(generalCard);
 
-  // 登録済み顧客がいない場合
   if (filtered.length === 0) {
     const message = document.createElement("p");
-    message.textContent = customers.length === 0
-      ? "まだ顧客が登録されていません。"
-      : "該当するお客様はいません。";
-
+    message.textContent = customers.length === 0 ? "まだ顧客が登録されていません。" : "該当するお客様はいません。";
     list.appendChild(message);
     return;
   }
 
-  // 登録済み顧客の表示
   filtered.forEach(customer => {
     const card = document.createElement("div");
     card.className = "customer-card";
-
     const info = document.createElement("div");
-
+    info.className = "customer-info";
     const name = document.createElement("strong");
     name.textContent = customer.name;
-
     const rank = document.createElement("p");
-rank.textContent = `ランク：${customer.rank}`;
+    rank.textContent = "ランク：" + (customer.rank || "未設定");
+    info.append(name, rank);
 
-info.append(name, rank);
-
-// 会員番号（登録されている場合のみ表示）
-if (customer.memberNumber) {
-  const memberNumber = document.createElement("p");
-  memberNumber.textContent = `会員番号：${customer.memberNumber}`;
-  info.appendChild(memberNumber);
-}
-
-
+    if (customer.memberNumber) {
+      const memberNumber = document.createElement("p");
+      memberNumber.textContent = "会員番号：" + customer.memberNumber;
+      info.appendChild(memberNumber);
+    }
     if (customer.phone) {
       const phone = document.createElement("p");
-      phone.textContent = `電話番号：${customer.phone}`;
+      phone.textContent = "電話番号：" + customer.phone;
       info.appendChild(phone);
     }
-
     if (customer.address) {
       const address = document.createElement("p");
-      address.textContent = `住所：${customer.address}`;
+      address.textContent = "住所：" + customer.address;
       info.appendChild(address);
     }
 
+    card.appendChild(info);
+    appendCustomerSummary(card, getCustomerOrderSummary(customer.id, allOrders));
+
     const actions = document.createElement("div");
     actions.className = "customer-actions";
-
     const editButton = document.createElement("button");
     editButton.type = "button";
     editButton.textContent = "編集";
-    editButton.addEventListener("click", () => {
-      editCustomer(customer.id);
-    });
-
+    editButton.addEventListener("click", () => editCustomer(customer.id));
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "削除";
-    deleteButton.addEventListener("click", () => {
-      deleteCustomer(customer.id);
-    });
+    deleteButton.addEventListener("click", () => deleteCustomer(customer.id));
+    actions.append(editButton, deleteButton);
 
     const historyButton = document.createElement("button");
     historyButton.type = "button";
+    historyButton.className = "customer-history-toggle";
     historyButton.textContent = "注文履歴を見る";
-
     const historyArea = document.createElement("div");
     historyArea.className = "customer-order-history";
     historyArea.hidden = true;
-
     historyButton.addEventListener("click", () => {
       historyArea.hidden = !historyArea.hidden;
-
-      historyButton.textContent = historyArea.hidden
-        ? "注文履歴を見る"
-        : "注文履歴を閉じる";
-
-      if (!historyArea.hidden) {
-        renderCustomerOrders(customer.id, historyArea);
-      }
+      historyButton.textContent = historyArea.hidden ? "注文履歴を見る" : "注文履歴を閉じる";
+      if (!historyArea.hidden) renderCustomerOrders(customer.id, historyArea);
     });
 
-    actions.append(editButton, deleteButton);
-    card.append(info, actions, historyButton, historyArea);
+    card.append(actions, historyButton, historyArea);
     list.appendChild(card);
   });
 }
-
 
 
 
