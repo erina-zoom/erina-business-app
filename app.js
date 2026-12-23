@@ -1328,16 +1328,16 @@ function getCustomerOrderSummary(customerId, allOrders = getOrders()) {
   orders.forEach(order => {
     const items = Array.isArray(order.items) ? order.items : [];
     const itemCount = items.length
-      ? items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity || 0)), 0)
+      ? items.reduce((sum, item) => sum + (isPromotionalProduct(item) ? 0 : Math.max(0, Number(item.quantity || 0))), 0)
       : Math.max(0, Number(order.count ?? order.quantity ?? 0));
     const storedPrice = Number(order.totalPrice);
     const orderPrice = order.totalPrice != null && Number.isFinite(storedPrice)
       ? storedPrice
       : items.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0), 0);
     const storedPoints = Number(order.points);
-    const orderPoints = order.points != null && Number.isFinite(storedPoints)
-      ? storedPoints
-      : items.reduce((sum, item) => sum + Number(item.unitPoints || 0) * Number(item.quantity || 0), 0);
+    const orderPoints = items.length
+      ? items.reduce((sum, item) => sum + (isPromotionalProduct(item) ? 0 : Number(item.unitPoints || 0) * Number(item.quantity || 0)), 0)
+      : (order.points != null && Number.isFinite(storedPoints) ? storedPoints : 0);
 
     summary.itemCount += itemCount;
     summary.totalPrice += Math.max(0, orderPrice);
@@ -1532,8 +1532,11 @@ if (order.customerMemberNumber) {
         const productRow = document.createElement("div");
 
         const productName = document.createElement("p");
-        productName.textContent =
-          `${product.name} × ${product.quantity}個`;
+        const promoItem = isPromotionalProduct(product);
+        const lineTotal = Number(product.subtotal ?? Number(product.unitPrice || 0) * Number(product.quantity || 0));
+        productName.textContent = promoItem
+          ? `${product.name} × ${product.quantity}個 / ${lineTotal.toLocaleString("ja-JP")}円（販促品・個数/pt対象外）`
+          : `${product.name} × ${product.quantity}個`;
 
         const editButton = document.createElement("button");
         editButton.type = "button";
@@ -1591,7 +1594,7 @@ if (order.customerMemberNumber) {
 
     const total = document.createElement("p");
     total.textContent =
-      `合計：${order.count || 0}個 / ${Number(order.points || 0).toFixed(2)}pt`;
+      `集計対象：${order.count || 0}個 / ${Number(order.points || 0).toFixed(2)}pt / 注文金額：${Number(order.totalPrice || 0).toLocaleString("ja-JP")}円`;
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -1620,23 +1623,23 @@ if (order.customerMemberNumber) {
 
 function recalculateOrder(order) {
   order.count = order.items.reduce(
-    (sum, item) => sum + Number(item.quantity || 0), 0
+    (sum, item) => sum + (isPromotionalProduct(item) ? 0 : Number(item.quantity || 0)), 0
   );
 
   order.quantity = order.count;
-
   order.totalPrice = 0;
   order.points = 0;
 
   order.items.forEach(item => {
-    item.subtotal =
-      Number(item.unitPrice || 0) * Number(item.quantity || 0);
+    const isPromo = isPromotionalProduct(item);
+    item.subtotal = Number(item.unitPrice || 0) * Number(item.quantity || 0);
+    item.subtotalPoints = isPromo
+      ? 0
+      : Number(item.unitPoints || 0) * Number(item.quantity || 0);
 
-    item.subtotalPoints =
-      Number(item.unitPoints || 0) * Number(item.quantity || 0);
-
+    if (isPromo) item.unitPoints = 0;
     order.totalPrice += item.subtotal;
-    order.points += item.subtotalPoints;
+    if (!isPromo) order.points += item.subtotalPoints;
   });
 }
 
@@ -2381,13 +2384,13 @@ function exportCustomersCsv() {
 
 function exportOrdersCsv() {
   const orders = getOrders().slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
-  const rows = [["注文日", "お客様名", "会員番号", "ランク", "商品名", "数量", "単価", "金額", "単価ポイント", "獲得ポイント"]];
+  const rows = [["注文日", "お客様名", "会員番号", "ランク", "商品名", "区分", "数量（集計対象外含む）", "単価", "金額", "単価ポイント", "獲得ポイント"]];
 
   orders.forEach(order => {
     const items = Array.isArray(order.items) ? order.items : [];
     if (items.length === 0) {
       rows.push([
-        order.date, order.customerName, order.customerMemberNumber, order.rank, "",
+        order.date, order.customerName, order.customerMemberNumber, order.rank, "", "集計対象外データなし",
         order.count || order.quantity || 0, "", Number(order.totalPrice || 0), "", Number(order.points || 0)
       ]);
       return;
@@ -2395,10 +2398,13 @@ function exportOrdersCsv() {
 
     items.forEach(item => {
       const quantity = Number(item.quantity || 0);
+      const isPromo = isPromotionalProduct(item);
       rows.push([
-        order.date, order.customerName, order.customerMemberNumber, order.rank, item.name, quantity,
+        order.date, order.customerName, order.customerMemberNumber, order.rank, item.name,
+        isPromo ? "販促品・個数/pt対象外" : "通常商品", quantity,
         Number(item.unitPrice || 0), Number(item.subtotal ?? Number(item.unitPrice || 0) * quantity),
-        Number(item.unitPoints || 0), Number(item.subtotalPoints ?? Number(item.unitPoints || 0) * quantity)
+        isPromo ? 0 : Number(item.unitPoints || 0),
+        isPromo ? 0 : Number(item.subtotalPoints ?? Number(item.unitPoints || 0) * quantity)
       ]);
     });
   });
@@ -3205,7 +3211,9 @@ if (product.image_url) {
         `${selectedPrice.price.toLocaleString("ja-JP")}円`;
 
       const points = document.createElement("p");
-      points.textContent = `${selectedPrice.points}pt`;
+      points.textContent = isPromotionalProduct(product)
+        ? "販促品（個数・ポイント対象外）"
+        : `${selectedPrice.points}pt`;
       mainPrice.appendChild(points);
     } else {
       mainPrice.textContent = "価格未登録";
@@ -3221,10 +3229,9 @@ if (product.image_url) {
     if (Array.isArray(effectiveProduct.prices) && effectiveProduct.prices.length > 0) {
       effectiveProduct.prices.forEach(price => {
         const row = document.createElement("p");
-        row.textContent =
-          `${price.rank_name}：` +
-          `${Number(price.price).toLocaleString("ja-JP")}円 / ` +
-          `${price.points || 0}pt`;
+        row.textContent = isPromotionalProduct(product)
+          ? `${price.rank_name}：${Number(price.price).toLocaleString("ja-JP")}円（販促品・個数/pt対象外）`
+          : `${price.rank_name}：${Number(price.price).toLocaleString("ja-JP")}円 / ${price.points || 0}pt`;
 
         priceList.appendChild(row);
       });
@@ -3339,7 +3346,70 @@ function getCustomerRankForOrder() {
 };
 }
 
+function isPromotionalProduct(product) {
+  if (!product || typeof product !== "object") return false;
+
+  const explicitFlags = [
+    product.isPromotional,
+    product.is_promotional,
+    product.isPromotion,
+    product.is_promotion,
+    product.isPromo,
+    product.is_promo
+  ];
+  if (explicitFlags.some(value =>
+    value === true || value === 1 || ["true", "1", "yes"].includes(String(value || "").toLowerCase())
+  )) return true;
+
+  const labels = [
+    product.category,
+    product.type,
+    product.kind,
+    product.product_type,
+    product.productType,
+    product.name
+  ];
+  return labels.some(value => String(value || "").includes("販促"));
+}
+
+function getPromotionalProductPrice(product) {
+  const prices = Array.isArray(product?.prices) ? product.prices : [];
+  const validPrices = prices.filter(item => {
+    if (!item || typeof item !== "object") return false;
+    const value = item.price ?? item.unit_price ?? item.sales_price ?? item.amount;
+    return value !== "" && value != null && Number.isFinite(Number(value)) && Number(value) >= 0;
+  });
+
+  const sharedPriceLabels = ["販促品", "販促", "共通", "共通価格", "通常", "一般", "一般購入", "おすすめ", "定価", "価格"];
+  const sharedPrice = validPrices.find(item =>
+    sharedPriceLabels.includes(String(item.rank_name || item.label || item.type || "").trim())
+  );
+
+  // 販促品は会員ランク別ではなく、登録済みの共通価格を使う。
+  const selected = sharedPrice || validPrices[0];
+  const directPrice = product.unit_price ?? product.sales_price ?? product.price ?? product.amount;
+  const rawPrice = selected
+    ? (selected.price ?? selected.unit_price ?? selected.sales_price ?? selected.amount)
+    : directPrice;
+
+  if (rawPrice === "" || rawPrice == null || !Number.isFinite(Number(rawPrice)) || Number(rawPrice) < 0) {
+    return null;
+  }
+
+  return {
+    price: Number(rawPrice),
+    points: 0,
+    isPromotional: true
+  };
+}
+
 function getProductPrice(product, rank) {
+  if (!product) return null;
+
+  if (isPromotionalProduct(product)) {
+    return getPromotionalProductPrice(product);
+  }
+
   const prices = Array.isArray(product.prices) ? product.prices : [];
 
   // 一般購入はホワイト価格 + 1,000円（ポイントはホワイトと同じ）
@@ -3349,7 +3419,8 @@ function getProductPrice(product, rank) {
 
     return {
       price: Number(whitePrice.price) + 1000,
-      points: Number(whitePrice.points || 0)
+      points: Number(whitePrice.points || 0),
+      isPromotional: false
     };
   }
 
@@ -3365,7 +3436,8 @@ function getProductPrice(product, rank) {
 
   return {
     price: Number(price.price),
-    points: Number(price.points || 0)
+    points: Number(price.points || 0),
+    isPromotional: false
   };
 }
 
@@ -3425,9 +3497,11 @@ function addProductToCart(productId, quantity = 1) {
   orderCart.push({
     productId: product.id,
     name: product.name,
+    category: product.category || "",
     rank: customer.rank,
     unitPrice: priceData.price,
-    unitPoints: priceData.points,
+    unitPoints: priceData.isPromotional ? 0 : priceData.points,
+    isPromotional: Boolean(priceData.isPromotional || isPromotionalProduct(product)),
     quantity: quantity
   });
 }
@@ -3457,8 +3531,11 @@ function renderOrderCart() {
     name.textContent = item.name;
 
     const detail = document.createElement("p");
-    detail.textContent =
-      `${item.unitPrice.toLocaleString("ja-JP")}円 / ${item.unitPoints}pt`;
+    const isPromo = isPromotionalProduct(item);
+    detail.textContent = isPromo
+      ? `${item.unitPrice.toLocaleString("ja-JP")}円 × ${item.quantity}個 / 個数・ポイント集計対象外`
+      : `${item.unitPrice.toLocaleString("ja-JP")}円 / ${item.unitPoints}pt`;
+    if (isPromo) row.classList.add("cart-item-promotional");
 
     const quantity = document.createElement("input");
     quantity.type = "number";
@@ -3490,9 +3567,12 @@ function renderOrderCart() {
     row.append(name, detail, quantity, removeButton);
     cart.appendChild(row);
 
-    totalCount += item.quantity;
+    if (!isPromo) {
+      totalCount += item.quantity;
+      totalPoints += item.unitPoints * item.quantity;
+    }
+    // 販促品の金額は注文合計に含めるが、個数・ポイントからは除外する。
     totalPrice += item.unitPrice * item.quantity;
-    totalPoints += item.unitPoints * item.quantity;
   });
 
   document.getElementById("order-total-count").textContent =
@@ -3526,20 +3606,27 @@ function saveNewOrder() {
     return;
   }
 
-  const items = orderCart.map(item => ({
-    productId: item.productId,
-    name: item.name,
-    rank: customer.rank,
-    unitPrice: item.unitPrice,
-    unitPoints: item.unitPoints,
-    quantity: item.quantity,
-    subtotal: item.unitPrice * item.quantity,
-    subtotalPoints: item.unitPoints * item.quantity
-  }));
+  const items = orderCart.map(item => {
+    const isPromo = isPromotionalProduct(item);
+    return {
+      productId: item.productId,
+      name: item.name,
+      category: item.category || "",
+      rank: customer.rank,
+      unitPrice: item.unitPrice,
+      unitPoints: isPromo ? 0 : item.unitPoints,
+      isPromotional: isPromo,
+      quantity: item.quantity,
+      subtotal: item.unitPrice * item.quantity,
+      subtotalPoints: isPromo ? 0 : item.unitPoints * item.quantity
+    };
+  });
 
-  const count = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = items.reduce((sum, item) => sum + item.subtotal, 0);
-  const points = items.reduce((sum, item) => sum + item.subtotalPoints, 0);
+  const count = items.reduce((sum, item) =>
+    sum + (isPromotionalProduct(item) ? 0 : Number(item.quantity || 0)), 0);
+  const totalPrice = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+  const points = items.reduce((sum, item) =>
+    sum + (isPromotionalProduct(item) ? 0 : Number(item.subtotalPoints || 0)), 0);
 
   const order = {
   id: createRecordId(),

@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "notification-center-20261223";
+  const APP_VERSION = "promo-products-20261223";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=notification-center-20261223";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=promo-products-20261223";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");

@@ -1383,3 +1383,20 @@ body[data-font="extra-large"] .stat-card strong {
     padding: 14px;
   }
 }
+
+
+/* =====================================
+   販促品の注文表示
+===================================== */
+.cart-item-promotional {
+  border-left: 4px solid var(--primary);
+  padding-left: 10px;
+}
+
+.cart-item-promotional::after {
+  content: "販促品：金額のみ合計に加算";
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
