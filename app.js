@@ -3238,7 +3238,7 @@ function populateOrderCopyOptions() {
     select.appendChild(option);
   });
   if (orders.some(order => String(order.id) === previous)) select.value = previous;
-  if (button) button.disabled = orders.length === 0;
+  if (button) button.disabled = !select.value;
 }
 
 function copyPreviousOrderToCart() {
@@ -3591,6 +3591,7 @@ function renderOrderCustomerOptions() {
   if ([...select.options].some(option => option.value === previousValue)) {
     select.value = previousValue;
   }
+  populateOrderCopyOptions();
 }
 
 function addProductToCart(productId, quantity = 1, options = {}) {
@@ -3766,6 +3767,7 @@ function saveNewOrder() {
   const orders = getOrders();
   orders.push(order);
   writeStorage(ORDER_STORAGE_KEY, orders);
+  populateOrderCopyOptions();
 
   orderCart = [];
   renderOrderCart();
