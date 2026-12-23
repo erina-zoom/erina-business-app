@@ -51,17 +51,17 @@ function createFormPage(order,image){
  const phone=formatPhoneNumber(order.customerPhone||customer.phone||"");
 
  // お客様氏名・会員番号・住所はラベルの右側に、帳票本文と同程度の大きさで配置。
- putText(ctx,s,left,top,customerName,205,181,330,23,"left");
- putText(ctx,s,left,top,memberNumber,205,207,300,20,"left");
- putText(ctx,s,left,top,customerAddress,205,246,330,18,"left");
+ putText(ctx,s,left,top,customerName,155,181,360,23,"left");
+ putText(ctx,s,left,top,memberNumber,190,199,320,19,"left");
+ putText(ctx,s,left,top,customerAddress,155,246,360,18,"left");
 
  // 携帯番号は（080）1234-5678の形に分け、先頭3桁だけを括弧内へ配置。
  if(phone.formatted){
-  putText(ctx,s,left,top,phone.area,320,270,45,19,"center");
-  putText(ctx,s,left,top,phone.first,590,270,62,19,"center");
-  putText(ctx,s,left,top,phone.last,665,270,62,19,"center");
+  putText(ctx,s,left,top,phone.area,220,263,55,19,"center");
+  putText(ctx,s,left,top,phone.first,335,263,65,19,"center");
+  putText(ctx,s,left,top,phone.last,430,263,65,19,"center");
  }else{
-  putText(ctx,s,left,top,phone.raw,205,270,500,18,"left");
+  putText(ctx,s,left,top,phone.raw,190,263,500,18,"left");
  }
  const fixed=[],extra=[];
  (Array.isArray(order.items)?order.items:[]).forEach(item=>{
