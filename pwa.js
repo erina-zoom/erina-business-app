@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "order-tools-print-20261224b";
+  const APP_VERSION = "application-form-pdf-20261224";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=order-tools-print-20261224b";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=application-form-pdf-20261224";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");

@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-order-tools-print-20261224b";
+const SHELL_CACHE = "erina-business-shell-application-form-pdf-20261224";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,15 +8,16 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=order-tools-print-20261224b",
-  "./app.js?v=order-tools-print-20261224b",
-  "./pwa.js?v=order-tools-print-20261224b",
+  "./style.css?v=application-form-pdf-20261224",
+  "./app.js?v=application-form-pdf-20261224",
+  "./application-form.js?v=application-form-pdf-20261224",
+  "./pwa.js?v=application-form-pdf-20261224",
   "./supabase.js",
-  "./manifest.json?v=order-tools-print-20261224b",
-  "./icons/erina-business.svg?v=order-tools-print-20261224b",
-  "./icons/icon-192.png?v=order-tools-print-20261224b",
-  "./icons/icon-512.png?v=order-tools-print-20261224b",
-  "./icons/apple-touch-icon.png?v=order-tools-print-20261224b"
+  "./manifest.json?v=application-form-pdf-20261224",
+  "./icons/erina-business.svg?v=application-form-pdf-20261224",
+  "./icons/icon-192.png?v=application-form-pdf-20261224",
+  "./icons/icon-512.png?v=application-form-pdf-20261224",
+  "./icons/apple-touch-icon.png?v=application-form-pdf-20261224"
 ];
 
 self.addEventListener("install", event => {

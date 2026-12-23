@@ -1685,3 +1685,11 @@ body[data-theme="mint"] .welcome-card {
     width: 100%;
   }
 }
+
+
+#application-form-template-section input[type="file"]{min-height:48px;padding:10px;background:var(--background)}
+#application-form-template-status{min-height:1.5em;color:var(--primary);font-weight:600}
+#remove-application-form-template.secondary-button{color:var(--text);background:var(--background);border:1px solid var(--border)}
+.application-form-pdf-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;margin:8px 8px 8px 0;padding:9px 14px;color:#fff;background:var(--primary);border:0;border-radius:9px;font-weight:700}
+.order-saved-pdf-button{margin-left:10px}
+@media(max-width:600px){.application-form-pdf-button{width:100%;margin:8px 0}}

@@ -1625,7 +1625,12 @@ if (order.customerMemberNumber) {
       renderCustomerOrders(customerId, container);
     });
 
-    orderCard.append(items, total, printButton, deleteButton);
+    const applicationPdfButton = document.createElement("button");
+    applicationPdfButton.type = "button";
+    applicationPdfButton.className = "application-form-pdf-button";
+    applicationPdfButton.textContent = "申込書PDFを保存";
+    applicationPdfButton.addEventListener("click", () => window.downloadERINAApplicationFormPDF?.(order.id));
+    orderCard.append(items, total, printButton, applicationPdfButton, deleteButton);
     container.appendChild(orderCard);
   });
 }
@@ -3264,6 +3269,7 @@ function copyPreviousOrderToCart() {
     const useCurrentPrice = Boolean(product && priceData && Number.isFinite(priceData.price));
     copied.push({
       productId: savedItem.productId,
+      productCode: product?.product_code || product?.productCode || product?.code || product?.item_code || product?.itemCode || product?.sku || savedItem.productCode || "",
       name: product?.name || savedItem.name || "商品",
       category: product?.category || savedItem.category || "",
       rank: customer.rank,
@@ -3616,6 +3622,7 @@ function addProductToCart(productId, quantity = 1, options = {}) {
   } else {
     orderCart.push({
       productId: product.id,
+      productCode: product.product_code || product.productCode || product.code || product.item_code || product.itemCode || product.sku || "",
       name: product.name,
       category: product.category || "",
       rank: customer.rank,
@@ -3731,6 +3738,7 @@ function saveNewOrder() {
     const isPromo = isPromotionalProduct(item);
     return {
       productId: item.productId,
+      productCode: item.productCode || "",
       name: item.name,
       category: item.category || "",
       rank: customer.rank,
@@ -3755,6 +3763,8 @@ function saveNewOrder() {
   customerId: customer.id,
   customerName: customer.name,
   customerMemberNumber: customer.memberNumber || "",
+  customerPhone: customers.find(item => String(item.id) === String(customer.id))?.phone || "",
+  customerAddress: customers.find(item => String(item.id) === String(customer.id))?.address || "",
   rank: customer.rank,
   items,
     count,
@@ -3772,8 +3782,18 @@ function saveNewOrder() {
   orderCart = [];
   renderOrderCart();
 
-  document.getElementById("order-message").textContent =
-    "✅ 注文を保存しました。";
+  const orderMessage = document.getElementById("order-message");
+  if (orderMessage) {
+    orderMessage.replaceChildren();
+    const confirmation = document.createElement("span");
+    confirmation.textContent = "✅ 注文を保存しました。";
+    const pdfButton = document.createElement("button");
+    pdfButton.type = "button";
+    pdfButton.className = "application-form-pdf-button order-saved-pdf-button";
+    pdfButton.textContent = "申込書PDFを保存";
+    pdfButton.addEventListener("click", () => window.downloadERINAApplicationFormPDF?.(order.id));
+    orderMessage.append(confirmation, pdfButton);
+  }
 
   renderHome();
   renderMonthlyPage();
@@ -4216,5 +4236,15 @@ window.setInterval(() => {
     syncOfflineChangesForCurrentUser();
   }
 }, 15000);
+
+window.ERINA_APPLICATION_FORM_API = {
+  getOrder: id => getOrders().find(order => String(order.id) === String(id)),
+  getOrders,
+  getCustomers: () => customers,
+  getProducts: () => erinaProducts,
+  getSettings: () => settings,
+  saveSettings,
+  isPromotionalProduct
+};
 
 setupSupabaseAuth();
