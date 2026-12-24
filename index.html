@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=application-form-a4-fullbleed-20261224">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=application-form-a4-fullbleed-20261224">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=application-form-a4-fullbleed-20261224">
-  <link rel="manifest" href="manifest.json?v=application-form-a4-fullbleed-20261224">
+  <link rel="stylesheet" href="style.css?v=application-form-shared-template-20261224">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=application-form-shared-template-20261224">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=application-form-shared-template-20261224">
+  <link rel="manifest" href="manifest.json?v=application-form-shared-template-20261224">
 </head>
 
 <body>
@@ -636,15 +636,8 @@
 
 
       <section class="content-card" id="application-form-template-section">
-        <h3>申込書PDFの設定</h3>
-        <p class="account-help">この申込書画像を最初に1回登録してください。登録画像を背景にして、お客様情報・商品・数量・金額・ポイントを所定の位置へ自動入力します。画像はアカウント設定として保存され、PC・iPhone間で同期されます。</p>
-        <div class="form-group">
-          <label for="application-form-template-file">申込書の画像（PNG・JPG・WebP）</label>
-          <input type="file" id="application-form-template-file" accept="image/png,image/jpeg,image/webp">
-        </div>
-        <p id="application-form-template-status" aria-live="polite">申込書画像はまだ登録されていません。</p>
-        <button type="button" id="remove-application-form-template" class="secondary-button">登録した申込書画像を解除</button>
-        <p class="account-help">署名・捺印欄や紹介者情報は空欄のまま出力します。内容を確認してから印刷し、必要事項を記入してください。</p>
+        <h3>申込書PDF</h3>
+        <p class="account-help">全ユーザー共通の申込書を自動で使用します。画像のアップロードや登録は不要です。注文内容を確認してPDFを保存し、必要な署名・捺印は印刷後に記入してください。</p>
       </section>
 
       <section class="content-card" id="backup-section">
@@ -769,9 +762,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=application-form-a4-fullbleed-20261224"></script>
-<script src="application-form.js?v=application-form-a4-fullbleed-20261224"></script>
-<script src="pwa.js?v=application-form-a4-fullbleed-20261224"></script>
+<script src="app.js?v=application-form-shared-template-20261224"></script>
+<script src="application-form.js?v=application-form-shared-template-20261224"></script>
+<script src="pwa.js?v=application-form-shared-template-20261224"></script>
 
 </body>
 </html>

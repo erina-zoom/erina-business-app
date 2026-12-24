@@ -47,6 +47,10 @@ function createFormPage(order,image){
  const cropLeft=(renderedWidth-c.width)/2;
  const left=-cropLeft,top=0;
  ctx.drawImage(image,left,top,renderedWidth,c.height);
+ // E17 ビー・ボランは最新ポイント1.25に統一（伝票共通画像の旧表記を補正）。
+ ctx.fillStyle="#f6ddda";
+ ctx.fillRect(left+757*s,top+584*s,46*s,19*s);
+ putText(ctx,s,left,top,"1.25",780,593.5,44,14,"center");
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
@@ -83,7 +87,7 @@ function createFormPage(order,image){
  });
  const slots=[{code:95,name:245,point:380,qty:422,amount:500,y:333},{code:95,name:245,point:380,qty:422,amount:500,y:384},{code:590,name:730,point:860,qty:900,amount:970,y:333},{code:590,name:730,point:860,qty:900,amount:970,y:384}];
  extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,14,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,15,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,14,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,15,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,15,"center");});
- putText(ctx,s,left,top,fmtDate(order.date),390,1177,170,17,"center");
+ // 申込日は空欄のままにします。
  putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),984,1147,75,17,"right");
  putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),984,1177,100,18,"right");
  return {canvas:c,extra};
@@ -107,25 +111,45 @@ function makePdf(canvases){
  for(let id=1;id<=count;id++){offsets[id]=off;pt(id+" 0 obj\n");const o=objects[id];if(o&&o.image){pt("<< /Type /XObject /Subtype /Image /Width "+o.width+" /Height "+o.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+o.bytes.length+" >>\nstream\n");pb(o.bytes);pt("\nendstream\nendobj\n");}else pt(o+"\nendobj\n");}
  const xref=off;pt("xref\n0 "+(count+1)+"\n0000000000 65535 f \n");for(let id=1;id<=count;id++)pt(String(offsets[id]).padStart(10,"0")+" 00000 n \n");pt("trailer\n<< /Size "+(count+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");return new Blob(parts,{type:"application/pdf"});
 }
+const TEMPLATE_PARTS=[
+ "./assets/erina-application-form-template-01.b64?v=application-form-shared-template-20261224",
+ "./assets/erina-application-form-template-02.b64?v=application-form-shared-template-20261224",
+ "./assets/erina-application-form-template-03.b64?v=application-form-shared-template-20261224",
+ "./assets/erina-application-form-template-04.b64?v=application-form-shared-template-20261224",
+ "./assets/erina-application-form-template-05.b64?v=application-form-shared-template-20261224",
+ "./assets/erina-application-form-template-06.b64?v=application-form-shared-template-20261224"
+];
+let sharedTemplateImagePromise=null;
+async function loadSharedTemplateImage(){
+ const chunks=await Promise.all(TEMPLATE_PARTS.map(async path=>{
+  const response=await fetch(path);
+  if(!response.ok)throw new Error("共通申込書画像を読み込めませんでした。");
+  return (await response.text()).trim();
+ }));
+ const image=new Image();
+ image.src="data:image/png;base64,"+chunks.join("");
+ await new Promise((resolve,reject)=>{
+  image.onload=resolve;
+  image.onerror=()=>reject(new Error("共通申込書画像を開けませんでした。"));
+ });
+ if(Math.abs(image.naturalWidth/image.naturalHeight-REF_W/REF_H)>.035)
+  throw new Error("共通申込書画像のサイズが正しくありません。");
+ return image;
+}
+function getSharedTemplateImage(){
+ if(!sharedTemplateImagePromise)sharedTemplateImagePromise=loadSharedTemplateImage();
+ return sharedTemplateImagePromise;
+}
 async function downloadPdf(id){
- const order=API.getOrder(id);if(!order){alert("注文が見つかりません。");return;}const data=API.getSettings().applicationFormTemplateImage;
- if(!data){alert("先に「設定」→「申込書PDFの設定」から申込書画像を登録してください。");document.querySelector('.nav-item[data-page="settings"]')?.click();return;}
- try{const image=new Image();image.src=data;await new Promise((ok,no)=>{image.onload=ok;image.onerror=()=>no(new Error("申込書画像を読み込めませんでした。"));});if(Math.abs(image.naturalWidth/image.naturalHeight-REF_W/REF_H)>.035)throw Error("登録画像の縦横比が申込書と異なります。");
- const result=createFormPage(order,image),canvases=[result.canvas],rest=result.extra.slice(4);for(let i=0;i<rest.length;i+=24)canvases.push(createSupplement(order,rest.slice(i,i+24),Math.floor(i/24)+1));
- const blob=makePdf(canvases),url=URL.createObjectURL(blob),a=document.createElement("a"),name=String(order.customerName||"一般購入").replace(/[\\/:*?"<>|]/g,"_");a.href=url;a.download="ERINA_申込書_"+String(order.date||"日付未設定")+"_"+name+".pdf";a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ const order=API.getOrder(id);
+ if(!order){alert("注文が見つかりません。");return;}
+ try{
+  const image=await getSharedTemplateImage();
+  const result=createFormPage(order,image),canvases=[result.canvas],rest=result.extra.slice(4);
+  for(let i=0;i<rest.length;i+=24)canvases.push(createSupplement(order,rest.slice(i,i+24),Math.floor(i/24)+1));
+  const blob=makePdf(canvases),url=URL.createObjectURL(blob),a=document.createElement("a"),name=String(order.customerName||"一般購入").replace(/[\\/:*?"<>|]/g,"_");
+  a.href=url;a.download="ERINA_申込書_"+String(order.date||"日付未設定")+"_"+name+".pdf";a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }catch(e){console.error("申込書PDF作成エラー",e);alert("申込書PDFを作成できませんでした。"+(e&&e.message?e.message:""));}
 }
-function setupUploader(){
- const input=document.getElementById("application-form-template-file"),status=document.getElementById("application-form-template-status"),remove=document.getElementById("remove-application-form-template"),show=()=>{if(status)status.textContent=API.getSettings().applicationFormTemplateImage?"✅ 申込書画像を登録済みです。このアカウントの注文PDFに使用します。":"申込書画像はまだ登録されていません。";};
- input?.addEventListener("change",()=>{
-  const file=input.files&&input.files[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){if(status)status.textContent="PNG・JPG・WebP画像を選択してください。";input.value="";return;}
-  const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{if(Math.abs(img.naturalWidth/img.naturalHeight-REF_W/REF_H)>.035){if(status)status.textContent="画像の縦横比が申込書と異なります。送ってくれた申込書画像を選択してください。";input.value="";return;}
-  const ratio=Math.min(1,1400/img.naturalWidth),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*ratio);c.height=Math.round(img.naturalHeight*ratio);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-  let data=c.toDataURL("image/jpeg",.88);if(data.length>1800000)data=c.toDataURL("image/jpeg",.78);if(data.length>1800000){if(status)status.textContent="画像容量が大きすぎます。解像度を下げてください。";input.value="";return;}
-  const s=API.getSettings();s.applicationFormTemplateImage=data;try{API.saveSettings();if(status)status.textContent="✅ 申込書画像を登録しました。クラウド同期後、ほかの端末でも使えます。";}catch(e){delete s.applicationFormTemplateImage;if(status)status.textContent="保存できませんでした。端末の空き容量を確認してください。";}
-  };img.onerror=()=>{if(status)status.textContent="画像を読み込めませんでした。";};img.src=String(reader.result||"");};reader.onerror=()=>{if(status)status.textContent="画像ファイルを読み込めませんでした。";};reader.readAsDataURL(file);
- });
- remove?.addEventListener("click",()=>{const s=API.getSettings();if(!s.applicationFormTemplateImage){show();return;}if(!confirm("登録した申込書画像を解除しますか？"))return;delete s.applicationFormTemplateImage;API.saveSettings();if(input)input.value="";show();});show();
-}
-window.downloadERINAApplicationFormPDF=downloadPdf;setupUploader();
+window.downloadERINAApplicationFormPDF=downloadPdf;
 })();
