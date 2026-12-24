@@ -22,10 +22,7 @@ function codeFor(item){
 }
 function fmtDate(v){const m=String(v||"").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);return m?m[1]+"年"+Number(m[2])+"月"+Number(m[3])+"日":String(v||"");}
 function formatMemberNumber(value){
- const digits=String(value||"").replace(/\D/g,"");
- if(digits.length===9)return digits.slice(0,2)+"-"+digits.slice(2,4)+"-"+digits.slice(4,9);
- if(digits.length>9)return digits.slice(0,2)+"-"+digits.slice(2,4)+"-"+digits.slice(4,9);
- return String(value||"");
+ return String(value||"").replace(/\D/g,"").slice(0,9);
 }
 function formatPhoneNumber(value){
  const digits=String(value||"").replace(/\D/g,"");
@@ -48,9 +45,9 @@ function createFormPage(order,image){
  const left=-cropLeft,top=0;
  ctx.drawImage(image,left,top,renderedWidth,c.height);
  // E17 ビー・ボランは最新ポイント1.25に統一（伝票共通画像の旧表記を補正）。
- ctx.fillStyle="#f6ddda";
- ctx.fillRect(left+757*s,top+584*s,46*s,19*s);
- putText(ctx,s,left,top,"1.25",780,593.5,44,14,"center");
+ ctx.fillStyle="#ebcbc6";
+ ctx.fillRect(left+746*s,top+570*s,36*s,18*s);
+ putText(ctx,s,left,top,"1.25",764,579.5,38,15,"center");
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
@@ -59,7 +56,9 @@ function createFormPage(order,image){
 
  // お客様氏名・会員番号・住所はラベルの右側に、帳票本文と同程度の大きさで配置。
  putText(ctx,s,left,top,customerName,155,181,360,23,"left");
- putText(ctx,s,left,top,memberNumber,190,199,320,19,"left");
+ putText(ctx,s,left,top,memberNumber.slice(0,2),207,201,48,19,"center");
+ putText(ctx,s,left,top,memberNumber.slice(2,4),300,201,48,19,"center");
+ putText(ctx,s,left,top,memberNumber.slice(4,9),416,201,88,19,"center");
  putText(ctx,s,left,top,customerAddress,155,246,360,18,"left");
 
  // 携帯番号は（080）1234-5678の形に分け、先頭3桁だけを括弧内へ配置。
@@ -79,7 +78,7 @@ function createFormPage(order,image){
  const leftMap=new Map(LEFT.map(([c],i)=>[norm(c),i])),rightMap=new Map(RIGHT.map(([c],i)=>[norm(c),i]));
  fixed.forEach(row=>{
   const k=norm(row.code);let side="left",i=leftMap.get(k);if(i===undefined){side="right";i=rightMap.get(k);}if(i===undefined){extra.push(row);return;}
-  const y=(ROWS[i]+ROWS[i+1])/2,col=side==="left"?{unit:356,qty:405,amount:462,pt:521}:{unit:835,qty:883,amount:943,pt:1004};
+  const y=ROWS[i],col=side==="left"?{unit:356,qty:405,amount:462,pt:521}:{unit:835,qty:883,amount:943,pt:1004};
   putText(ctx,s,left,top,row.unit.toLocaleString("ja-JP"),col.unit,y,55,15,"center");
   putText(ctx,s,left,top,String(row.qty),col.qty,y,40,15,"center");
   putText(ctx,s,left,top,row.amount.toLocaleString("ja-JP"),col.amount,y,72,15,"center");
@@ -88,8 +87,8 @@ function createFormPage(order,image){
  const slots=[{code:95,name:245,point:380,qty:422,amount:500,y:333},{code:95,name:245,point:380,qty:422,amount:500,y:384},{code:590,name:730,point:860,qty:900,amount:970,y:333},{code:590,name:730,point:860,qty:900,amount:970,y:384}];
  extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,14,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,15,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,14,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,15,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,15,"center");});
  // 申込日は空欄のままにします。
- putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),984,1147,75,17,"right");
- putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),984,1177,100,18,"right");
+ putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),980,1138,65,18,"right");
+ putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),901,1170,92,19,"right");
  return {canvas:c,extra};
 }
 function createSupplement(order,rows,page){
