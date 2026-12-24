@@ -42,8 +42,11 @@ function putText(ctx,s,l,t,v,x,y,w,fs,align){
 function createFormPage(order,image){
  const c=document.createElement("canvas");c.width=1654;c.height=2339;const ctx=c.getContext("2d");
  ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
- const scale=Math.min(c.width/image.naturalWidth,c.height/image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale,left=(c.width-w)/2,top=(c.height-h)/2;
- ctx.drawImage(image,left,top,w,h);const s=w/REF_W;
+ const s=c.height/REF_H;
+ const renderedWidth=image.naturalWidth*s;
+ const cropLeft=(renderedWidth-c.width)/2;
+ const left=-cropLeft,top=0;
+ ctx.drawImage(image,left,top,renderedWidth,c.height);
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
