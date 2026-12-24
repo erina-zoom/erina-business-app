@@ -112,26 +112,42 @@ function makePdf(canvases){
  const xref=off;pt("xref\n0 "+(count+1)+"\n0000000000 65535 f \n");for(let id=1;id<=count;id++)pt(String(offsets[id]).padStart(10,"0")+" 00000 n \n");pt("trailer\n<< /Size "+(count+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");return new Blob(parts,{type:"application/pdf"});
 }
 const TEMPLATE_PARTS=[
- "./assets/erina-application-form-template-01.b64?v=application-form-shared-template-20261224",
- "./assets/erina-application-form-template-02.b64?v=application-form-shared-template-20261224",
- "./assets/erina-application-form-template-03.b64?v=application-form-shared-template-20261224",
- "./assets/erina-application-form-template-04.b64?v=application-form-shared-template-20261224",
- "./assets/erina-application-form-template-05.b64?v=application-form-shared-template-20261224",
- "./assets/erina-application-form-template-06.b64?v=application-form-shared-template-20261224"
+ "./assets/erina-application-form-template-01.b64?v=application-form-shared-template-binaryfix-20261225",
+ "./assets/erina-application-form-template-02.b64?v=application-form-shared-template-binaryfix-20261225",
+ "./assets/erina-application-form-template-03.b64?v=application-form-shared-template-binaryfix-20261225",
+ "./assets/erina-application-form-template-04.b64?v=application-form-shared-template-binaryfix-20261225",
+ "./assets/erina-application-form-template-05.b64?v=application-form-shared-template-binaryfix-20261225",
+ "./assets/erina-application-form-template-06.b64?v=application-form-shared-template-binaryfix-20261225"
 ];
 let sharedTemplateImagePromise=null;
 async function loadSharedTemplateImage(){
- const chunks=await Promise.all(TEMPLATE_PARTS.map(async path=>{
-  const response=await fetch(path);
+ // GitHubに保存した6分割ファイルはBase64文字列ではなく、PNGの生バイト列。
+ // それぞれをArrayBufferで取得し、バイト単位で結合してから画像として開く。
+ const buffers=await Promise.all(TEMPLATE_PARTS.map(async path=>{
+  const response=await fetch(path,{cache:"no-store"});
   if(!response.ok)throw new Error("共通申込書画像を読み込めませんでした。");
-  return (await response.text()).trim();
+  return response.arrayBuffer();
  }));
+ const totalBytes=buffers.reduce((sum,buffer)=>sum+buffer.byteLength,0);
+ if(!totalBytes)throw new Error("共通申込書画像のデータが空です。");
+ const imageBytes=new Uint8Array(totalBytes);
+ let offset=0;
+ for(const buffer of buffers){
+  imageBytes.set(new Uint8Array(buffer),offset);
+  offset+=buffer.byteLength;
+ }
+ const imageBlob=new Blob([imageBytes],{type:"image/png"});
+ const imageUrl=URL.createObjectURL(imageBlob);
  const image=new Image();
- image.src="data:image/png;base64,"+chunks.join("");
- await new Promise((resolve,reject)=>{
-  image.onload=resolve;
-  image.onerror=()=>reject(new Error("共通申込書画像を開けませんでした。"));
- });
+ image.src=imageUrl;
+ try{
+  await new Promise((resolve,reject)=>{
+   image.onload=resolve;
+   image.onerror=()=>reject(new Error("共通申込書画像を開けませんでした。"));
+  });
+ }finally{
+  URL.revokeObjectURL(imageUrl);
+ }
  if(Math.abs(image.naturalWidth/image.naturalHeight-REF_W/REF_H)>.035)
   throw new Error("共通申込書画像のサイズが正しくありません。");
  return image;
