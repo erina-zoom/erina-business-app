@@ -40,17 +40,17 @@ function recolorTemplateInk(ctx,s,left,top,x1,y1,x2,y2,color){
  const px=Math.round(left+x1*s),py=Math.round(top+y1*s),w=Math.round((x2-x1)*s),h=Math.round((y2-y1)*s);
  const imageData=ctx.getImageData(px,py,w,h),d=imageData.data;
  for(let i=0;i<d.length;i+=4){
-  if(d[i]<165&&d[i+1]<145&&d[i+2]<145){d[i]=color[0];d[i+1]=color[1];d[i+2]=color[2];}
+  if(d[i]<244&&d[i+1]<219&&d[i+2]<219){d[i]=color[0];d[i+1]=color[1];d[i+2]=color[2];}
  }
  ctx.putImageData(imageData,px,py);
 }
 function restoreOriginalRedInk(ctx,s,left,top){
- const red=[198,65,60];
+ const red=[205,109,109],redLower=[198,65,60],redPhrase=[194,82,85];
  // 申込書上部の赤い注意書き（枠と3行の本文）を元の赤色に戻す。
  recolorTemplateInk(ctx,s,left,top,64,64,842,124,red);
  // 下部の受領文にある赤文字「金額」と「商品と引き換えに、現金にて」。
- recolorTemplateInk(ctx,s,left,top,642,1198,676,1218,red);
- recolorTemplateInk(ctx,s,left,top,716,1198,894,1218,red);
+ recolorTemplateInk(ctx,s,left,top,642,1198,676,1218,redLower);
+ recolorTemplateInk(ctx,s,left,top,716,1198,894,1218,redPhrase);
  // 「新規・継続」欄の赤い枠線。文字には触れないよう枠だけを描き直す。
  ctx.save();ctx.strokeStyle="rgb(198,65,60)";ctx.lineWidth=1.6*s;
  ctx.strokeRect(left+64*s,top+19*s,155*s,34*s);ctx.restore();
