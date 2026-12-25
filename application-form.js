@@ -45,9 +45,9 @@ function createFormPage(order,image){
  const left=-cropLeft,top=0;
  ctx.drawImage(image,left,top,renderedWidth,c.height);
  // E17 ビー・ボランは最新ポイント1.25に統一（伝票共通画像の旧表記を補正）。
- ctx.fillStyle="#ebcbc6";
- ctx.fillRect(left+746*s,top+570*s,36*s,18*s);
- putText(ctx,s,left,top,"1.25",764,579.5,38,15,"center");
+ ctx.fillStyle="#eac8c3";
+ ctx.fillRect(left+759*s,top+583*s,45*s,21*s);
+ putText(ctx,s,left,top,"1.25",783,594,42,15,"center");
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
@@ -55,7 +55,7 @@ function createFormPage(order,image){
  const phone=formatPhoneNumber(order.customerPhone||customer.phone||"");
 
  // お客様氏名・会員番号・住所はラベルの右側に、帳票本文と同程度の大きさで配置。
- putText(ctx,s,left,top,customerName,155,181,360,23,"left");
+ putText(ctx,s,left,top,customerName,230,181,250,23,"left");
  putText(ctx,s,left,top,memberNumber.slice(0,2),207,201,48,19,"center");
  putText(ctx,s,left,top,memberNumber.slice(2,4),300,201,48,19,"center");
  putText(ctx,s,left,top,memberNumber.slice(4,9),416,201,88,19,"center");
@@ -78,7 +78,7 @@ function createFormPage(order,image){
  const leftMap=new Map(LEFT.map(([c],i)=>[norm(c),i])),rightMap=new Map(RIGHT.map(([c],i)=>[norm(c),i]));
  fixed.forEach(row=>{
   const k=norm(row.code);let side="left",i=leftMap.get(k);if(i===undefined){side="right";i=rightMap.get(k);}if(i===undefined){extra.push(row);return;}
-  const y=ROWS[i],col=side==="left"?{unit:356,qty:405,amount:462,pt:521}:{unit:835,qty:883,amount:943,pt:1004};
+  const y=(ROWS[i]+ROWS[i+1])/2,col=side==="left"?{unit:356,qty:405,amount:462,pt:521}:{unit:835,qty:883,amount:943,pt:1004};
   putText(ctx,s,left,top,row.unit.toLocaleString("ja-JP"),col.unit,y,55,15,"center");
   putText(ctx,s,left,top,String(row.qty),col.qty,y,40,15,"center");
   putText(ctx,s,left,top,row.amount.toLocaleString("ja-JP"),col.amount,y,72,15,"center");
