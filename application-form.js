@@ -36,17 +36,39 @@ function putText(ctx,s,l,t,v,x,y,w,fs,align){
  while(ctx.measureText(txt).width>max&&size>10*s){size-=.5*s;ctx.font="500 "+size+"px "+family;}
  ctx.fillText(txt,l+x*s,t+y*s,max);
 }
+function recolorTemplateInk(ctx,s,left,top,x1,y1,x2,y2,color){
+ const px=Math.round(left+x1*s),py=Math.round(top+y1*s),w=Math.round((x2-x1)*s),h=Math.round((y2-y1)*s);
+ const imageData=ctx.getImageData(px,py,w,h),d=imageData.data;
+ for(let i=0;i<d.length;i+=4){
+  if(d[i]<165&&d[i+1]<145&&d[i+2]<145){d[i]=color[0];d[i+1]=color[1];d[i+2]=color[2];}
+ }
+ ctx.putImageData(imageData,px,py);
+}
+function restoreOriginalRedInk(ctx,s,left,top){
+ const red=[198,65,60];
+ // 申込書上部の赤い注意書き（枠と3行の本文）を元の赤色に戻す。
+ recolorTemplateInk(ctx,s,left,top,64,64,842,124,red);
+ // 下部の受領文にある赤文字「金額」と「商品と引き換えに、現金にて」。
+ recolorTemplateInk(ctx,s,left,top,642,1198,676,1218,red);
+ recolorTemplateInk(ctx,s,left,top,716,1198,894,1218,red);
+ // 「新規・継続」欄の赤い枠線。文字には触れないよう枠だけを描き直す。
+ ctx.save();ctx.strokeStyle="rgb(198,65,60)";ctx.lineWidth=1.6*s;
+ ctx.strokeRect(left+64*s,top+19*s,155*s,34*s);ctx.restore();
+}
 function createFormPage(order,image){
- const c=document.createElement("canvas");c.width=1654;c.height=2339;const ctx=c.getContext("2d");
+ const c=document.createElement("canvas");c.width=2480;c.height=3508;const ctx=c.getContext("2d");
  ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
  const s=c.height/REF_H;
  const renderedWidth=image.naturalWidth*s;
  const cropLeft=(renderedWidth-c.width)/2;
  const left=-cropLeft,top=0;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
  ctx.drawImage(image,left,top,renderedWidth,c.height);
- // E17 ビー・ボランは最新ポイント1.25に統一（伝票共通画像の旧表記を補正）。
- ctx.fillStyle="#eac8c3";
- ctx.fillRect(left+759*s,top+583*s,45*s,21*s);
+ // 元画像で赤印刷だった箇所を、単色化された共通画像から色復元する。
+ restoreOriginalRedInk(ctx,s,left,top);
+ // E17 ビー・ボランは1.25pt。元の「1」だけを消し、罫線は残して印字する。
+ ctx.fillStyle="#f6ddda";
+ ctx.fillRect(left+779*s,top+586*s,12*s,16*s);
  putText(ctx,s,left,top,"1.25",783,594,42,15,"center");
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
@@ -88,7 +110,7 @@ function createFormPage(order,image){
  extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,14,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,15,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,14,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,15,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,15,"center");});
  // 申込日は空欄のままにします。
  putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),980,1138,65,18,"right");
- putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),901,1170,92,19,"right");
+ putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),860,1170,190,19,"center");
  return {canvas:c,extra};
 }
 function createSupplement(order,rows,page){
@@ -102,7 +124,7 @@ function createSupplement(order,rows,page){
  vals.forEach((v,j)=>{ctx.strokeRect(xx,y,widths[j],rh);ctx.font='20px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillStyle="#171313";ctx.fillText(String(v),xx+8,y+rh/2,widths[j]-16);xx+=widths[j];});});
  return c;
 }
-function jpegBytes(canvas){const b64=canvas.toDataURL("image/jpeg",.92).split(",")[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
+function jpegBytes(canvas){const b64=canvas.toDataURL("image/jpeg",1).split(",")[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
 function makePdf(canvases){
  const enc=new TextEncoder(),count=2+canvases.length*3,parts=[],offsets=[0];let off=0;const pb=b=>{parts.push(b);off+=b.length;},pt=s=>pb(enc.encode(s));pt("%PDF-1.4\n");
  const pages=canvases.map((_,i)=>3+3*i),kids=pages.map(n=>n+" 0 R").join(" "),objects=[];objects[1]="<< /Type /Catalog /Pages 2 0 R >>";objects[2]="<< /Type /Pages /Kids ["+kids+"] /Count "+canvases.length+" >>";
