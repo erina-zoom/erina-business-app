@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-application-form-pdf-redink-total-centered-v4-20261225";
+const SHELL_CACHE = "erina-business-shell-application-form-pdf-total-position-redink-v5-20261225";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,22 +8,22 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./app.js?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./application-form.js?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-01.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-02.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-03.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-04.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-05.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./assets/erina-application-form-template-06.b64?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./pwa.js?v=application-form-pdf-redink-total-centered-v4-20261225",
+  "./style.css?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./app.js?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./application-form.js?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-01.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-02.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-03.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-04.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-05.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./assets/erina-application-form-template-06.b64?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./pwa.js?v=application-form-pdf-total-position-redink-v5-20261225",
   "./supabase.js",
-  "./manifest.json?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./icons/erina-business.svg?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./icons/icon-192.png?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./icons/icon-512.png?v=application-form-pdf-redink-total-centered-v4-20261225",
-  "./icons/apple-touch-icon.png?v=application-form-pdf-redink-total-centered-v4-20261225"
+  "./manifest.json?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./icons/erina-business.svg?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./icons/icon-192.png?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./icons/icon-512.png?v=application-form-pdf-total-position-redink-v5-20261225",
+  "./icons/apple-touch-icon.png?v=application-form-pdf-total-position-redink-v5-20261225"
 ];
 
 self.addEventListener("install", event => {

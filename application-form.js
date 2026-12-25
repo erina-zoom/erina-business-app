@@ -68,8 +68,8 @@ function createFormPage(order,image){
  restoreOriginalRedInk(ctx,s,left,top);
  // E17 ビー・ボランは1.25pt。元の「1」だけを消し、罫線は残して印字する。
  ctx.fillStyle="#f6ddda";
- ctx.fillRect(left+779*s,top+586*s,12*s,16*s);
- putText(ctx,s,left,top,"1.25",783,594,42,15,"center");
+ ctx.fillRect(left+765*s,top+583*s,35*s,18*s);
+ putText(ctx,s,left,top,"1.25",783,592,36,15,"center");
  const customer=API.getCustomers().find(v=>String(v.id)===String(order.customerId))||{};
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
@@ -110,7 +110,8 @@ function createFormPage(order,image){
  extra.slice(0,4).forEach((r,i)=>{const a=slots[i];putText(ctx,s,left,top,r.code,a.code,a.y,55,14,"center");putText(ctx,s,left,top,r.item.name||"商品",a.name,a.y,205,15,"center");putText(ctx,s,left,top,r.promo?"0":String(Number(r.unitPt.toFixed(2))),a.point,a.y,35,14,"center");putText(ctx,s,left,top,String(r.qty),a.qty,a.y,38,15,"center");putText(ctx,s,left,top,r.amount.toLocaleString("ja-JP"),a.amount,a.y,90,15,"center");});
  // 申込日は空欄のままにします。
  putText(ctx,s,left,top,Number(order.points||0).toFixed(2).replace(/\.00$/,""),980,1138,65,18,"right");
- putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),860,1170,190,19,"center");
+ // 金額欄の印字位置はラベル末尾と「円（税込）」の間の空欄中央に合わせる。
+ putText(ctx,s,left,top,Number(order.totalPrice||0).toLocaleString("ja-JP"),830,1177,150,19,"center");
  return {canvas:c,extra};
 }
 function createSupplement(order,rows,page){
