@@ -32,8 +32,9 @@ function formatPhoneNumber(value){
 function putText(ctx,s,l,t,v,x,y,w,fs,align){
  if(v===null||v===undefined||String(v)==="")return;
  const txt=String(v),max=w*s,family='"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
- let size=fs*s;ctx.textAlign=align||"left";ctx.textBaseline="middle";ctx.fillStyle="#171313";ctx.font="500 "+size+"px "+family;
- while(ctx.measureText(txt).width>max&&size>10*s){size-=.5*s;ctx.font="500 "+size+"px "+family;}
+ // 記入欄の余白が目立たないよう基準サイズを約22%拡大。長文・大きな金額は枠幅に合わせて自動縮小。
+ let size=fs*s*1.22;ctx.textAlign=align||"left";ctx.textBaseline="middle";ctx.fillStyle="#171313";ctx.font="600 "+size+"px "+family;
+ while(ctx.measureText(txt).width>max&&size>10*s){size-=.5*s;ctx.font="600 "+size+"px "+family;}
  ctx.fillText(txt,l+x*s,t+y*s,max);
 }
 function recolorTemplateInk(ctx,s,left,top,x1,y1,x2,y2,color){
@@ -116,13 +117,13 @@ function createFormPage(order,image){
 }
 function createSupplement(order,rows,page){
  const c=document.createElement("canvas");c.width=1654;c.height=2339;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle="#171313";ctx.textBaseline="middle";
- ctx.font='bold 42px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillText("申込書 別紙明細",110,130);
- ctx.font='24px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillText("お客様："+(order.customerName||"一般購入"),110,195);ctx.fillText("注文日："+fmtDate(order.date),110,240);
+ ctx.font='bold 50px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillText("申込書 別紙明細",110,130);
+ ctx.font='29px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillText("お客様："+(order.customerName||"一般購入"),110,195);ctx.fillText("注文日："+fmtDate(order.date),110,240);
  const heads=["商品コード","商品名","区分","単価","数量","金額","獲得pt"],widths=[160,470,220,190,140,250,150],x0=110,y0=320,rh=68;
- ctx.fillStyle="#f2f2f2";ctx.fillRect(x0,y0,widths.reduce((a,b)=>a+b,0),rh);ctx.strokeStyle="#777";ctx.lineWidth=2;ctx.font='bold 22px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';let x=x0;
+ ctx.fillStyle="#f2f2f2";ctx.fillRect(x0,y0,widths.reduce((a,b)=>a+b,0),rh);ctx.strokeStyle="#777";ctx.lineWidth=2;ctx.font='bold 26px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';let x=x0;
  heads.forEach((v,i)=>{ctx.strokeRect(x,y0,widths[i],rh);ctx.fillStyle="#171313";ctx.fillText(v,x+10,y0+rh/2);x+=widths[i];});
  rows.slice((page-1)*24,page*24).forEach((r,i)=>{const y=y0+rh*(i+1),vals=[r.code||"",r.item.name||"商品",r.promo?"販促品・集計対象外":"通常商品",r.unit.toLocaleString("ja-JP")+"円",r.qty+"個",r.amount.toLocaleString("ja-JP")+"円",r.promo?"0":Number(r.points||0).toFixed(2)+"pt"];let xx=x0;
- vals.forEach((v,j)=>{ctx.strokeRect(xx,y,widths[j],rh);ctx.font='20px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillStyle="#171313";ctx.fillText(String(v),xx+8,y+rh/2,widths[j]-16);xx+=widths[j];});});
+ vals.forEach((v,j)=>{ctx.strokeRect(xx,y,widths[j],rh);ctx.font='24px "Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif';ctx.fillStyle="#171313";ctx.fillText(String(v),xx+8,y+rh/2,widths[j]-16);xx+=widths[j];});});
  return c;
 }
 function jpegBytes(canvas){const b64=canvas.toDataURL("image/jpeg",1).split(",")[1],binary=atob(b64),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
