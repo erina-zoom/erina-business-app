@@ -2287,8 +2287,8 @@ function renderHome() {
 
   const totals = getOrderTotals(monthKey, closingDay);
 
-  setText("actual-count-label", isMemberProfileComplete() ? "紹介ツリー合計個数" : "販売個数");
-  setText("actual-points-label", isMemberProfileComplete() ? "紹介ツリー合計ポイント" : "獲得ポイント");
+  setText("actual-count-label", isMemberProfileComplete() ? "合計個数" : "販売個数");
+  setText("actual-points-label", isMemberProfileComplete() ? "合計ポイント" : "獲得ポイント");
   setText("goal-count", `${goalCount}個`);
   setText("actual-count", `${totals.count}個`);
   setText("goal-points", `${goalPoints}pt`);
@@ -2499,12 +2499,12 @@ function renderMonthlyPage() {
   const count = document.createElement("p");
   count.id = "monthly-summary-count";
   count.textContent =
-    `${isMemberProfileComplete() ? "紹介ツリー合計個数" : "販売個数"}：${totals.count}個 / 目標：${data.goalCount || 0}個`;
+    `${isMemberProfileComplete() ? "合計個数" : "販売個数"}：${totals.count}個 / 目標：${data.goalCount || 0}個`;
 
   const points = document.createElement("p");
   points.id = "monthly-summary-points";
   points.textContent =
-    `${isMemberProfileComplete() ? "紹介ツリー合計ポイント" : "獲得ポイント"}：${totals.points.toFixed(2)}pt / 目標：${data.goalPoints || 0}pt`;
+    `${isMemberProfileComplete() ? "合計ポイント" : "獲得ポイント"}：${totals.points.toFixed(2)}pt / 目標：${data.goalPoints || 0}pt`;
 
   summary.append(period, count, points);
   container.appendChild(summary);
