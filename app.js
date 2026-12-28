@@ -224,6 +224,8 @@ function renderAccountMemberProfile() {
     if(button) button.textContent=memberProfile?.manager_user_id?"紹介者を変更する":"紹介者に登録する";
   }
   if(dashboard) dashboard.hidden=!activeUserId||!isMemberProfileComplete();
+  const groupNav=document.querySelector('[data-page="group"]');
+  if(groupNav) groupNav.hidden=!canViewRMGroups();
   const dashboardTitle=document.getElementById("rm-group-heading");
   const dashboardDescription=document.getElementById("rm-group-description");
   if(dashboardTitle) dashboardTitle.textContent="紹介ツリー実績";
@@ -241,6 +243,61 @@ function renderAccountMemberProfile() {
   if(leave) leave.hidden=!memberProfile?.manager_user_id;
   const month=document.getElementById("rm-group-month");
   if(month&&!month.value) month.value=getTodayMonth();
+}
+
+
+function canViewRMGroups() {
+  const rank=String(memberProfile?.rank||"").trim();
+  return rank==="RM"||rank==="SM"||rank==="SM（セールスマスター）";
+}
+async function refreshGroupPage() {
+  const panel=document.getElementById("group-page-content");
+  const status=document.getElementById("group-page-status");
+  const monthInput=document.getElementById("group-page-month");
+  if(!panel||!activeUserId||!canViewRMGroups()) return;
+  if(!navigator.onLine||!cloudDataReady) {
+    if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
+    return;
+  }
+  const monthKey=/^\\d{4}-\\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
+  if(monthInput) monthInput.value=monthKey;
+  const range=getMonthDateRange(monthKey,getClosingDay());
+  const result=await window.supabaseClient.rpc("get_rm_group_dashboard",{
+    p_start_date:dateToLocalKey(range.start),p_end_date:dateToLocalKey(range.end)
+  });
+  const rows=throwIfSupabaseError(result)||[];
+  panel.replaceChildren();
+  const groups=new Map();
+  rows.forEach(row=>{
+    const key=String(row.rm_user_id);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(row);
+  });
+  if(!groups.size) {
+    const empty=document.createElement("p");
+    empty.className="rm-group-empty";
+    empty.textContent="表示できるRMグループがありません。";
+    panel.appendChild(empty);
+  }
+  groups.forEach(members=>{
+    const group=document.createElement("section");
+    group.className="rm-dashboard-group";
+    const heading=document.createElement("h3");
+    heading.textContent=(members[0].rm_name||"氏名未登録")+"（RM）";
+    group.appendChild(heading);
+    members.forEach(member=>{
+      const line=document.createElement("div");
+      line.className="rm-dashboard-member"+(Number(member.depth)===0?" rm-dashboard-root":"");
+      const name=document.createElement("strong");
+      name.textContent=(Number(member.depth)>0?"・":"")+ (member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
+      const stats=document.createElement("span");
+      stats.textContent=Number(member.item_count||0)+"個 / "+Number(member.points||0).toFixed(2)+"pt";
+      line.append(name,stats);
+      group.appendChild(line);
+    });
+    panel.appendChild(group);
+  });
+  if(status) status.textContent="✅ "+groups.size+"グループを表示しています。 "+formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）";
 }
 
 function dateToLocalKey(date) {
@@ -1508,6 +1565,7 @@ function changePage(pageName) {
 
   targetPage.classList.add("active");
   targetButton.classList.add("active");
+  if (pageName === "group") refreshGroupPage().catch(error => { console.error("グループ実績の読み込みに失敗しました。",error); const status=document.getElementById("group-page-status"); if(status) status.textContent="グループ実績を読み込めませんでした。"+(error?.message||""); });
 
   window.scrollTo({
     top: 0,
@@ -4378,6 +4436,7 @@ async function setupSupabaseAuth() {
   document.getElementById("leave-rm-group-button")?.addEventListener("click", leaveRMGroup);
   document.getElementById("rm-group-refresh-button")?.addEventListener("click", refreshRMGroupDashboard);
   document.getElementById("rm-group-month")?.addEventListener("change", refreshRMGroupDashboard);
+  document.getElementById("group-page-month")?.addEventListener("change", () => refreshGroupPage().catch(error => { const status=document.getElementById("group-page-status"); if(status) status.textContent="読み込みエラー："+(error?.message||""); }));
   document.getElementById("member-code-copy-button")?.addEventListener("click", async () => {
     const code = memberProfile?.member_code || "";
     if (!code) return;
