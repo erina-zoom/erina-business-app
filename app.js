@@ -27,6 +27,8 @@ let memberProfile = null;
 let memberManagerProfile = null;
 let rmGroupMembers = [];
 let rmGroupRefreshPromise = null;
+let referralTreeOrdersByMonth = new Map();
+const referralTreeMonthsLoading = new Set();
 let cloudDataReady = false;
 let cloudSyncQueue = Promise.resolve();
 let cloudLoadPromise = null;
@@ -287,7 +289,7 @@ function appendRMGroupMemberCard(container,member,totals) {
   card.append(heading,number,stats); container.appendChild(card);
 }
 
-async function refreshRMGroupDashboard() {
+async function refreshRMGroupDashboard(requestedMonthKey = "") {
   if(!activeUserId||!isMemberProfileComplete()) return;
   if(!navigator.onLine||!cloudDataReady) {
     const status=document.getElementById("rm-group-status");
@@ -302,7 +304,9 @@ async function refreshRMGroupDashboard() {
     if(!supabase||!container) return;
     if(status) status.textContent="紹介ツリーの実績を読み込んでいます…";
     const monthInput=document.getElementById("rm-group-month");
-    const monthKey=/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
+    const requestedMonth=typeof requestedMonthKey==="string"&&/^\d{4}-\d{2}$/.test(requestedMonthKey)?requestedMonthKey:"";
+    const monthKey=requestedMonth||(/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth());
+    if(monthInput) monthInput.value=monthKey;
     const range=getMonthDateRange(monthKey,getClosingDay());
     const startKey=dateToLocalKey(range.start),endKey=dateToLocalKey(range.end);
     const memberResult=await supabase.rpc("get_my_rm_group_members");
@@ -327,6 +331,7 @@ async function refreshRMGroupDashboard() {
       from+=pageSize;
     }
 
+    referralTreeOrdersByMonth.set(monthKey,orders.filter(order=>String(order.user_id)!==String(activeUserId)));
     const byUser=new Map();
     allMembers.forEach(item=>byUser.set(item.member_user_id,{count:0,points:0,amount:0,orders:0}));
     orders.forEach(order=>{
@@ -361,6 +366,8 @@ async function refreshRMGroupDashboard() {
       container,member,byUser.get(member.member_user_id)||{count:0,points:0,amount:0,orders:0}
     ));
     if(status)status.textContent="✅ 自分を含む紹介ツリー："+(rmGroupMembers.length+1)+"人を表示しています。";
+    renderHome();
+    renderMonthlyPage();
   })().catch(error=>{
     console.error("紹介ツリー実績の読み込みに失敗しました。",error);
     const status=document.getElementById("rm-group-status");
@@ -1240,6 +1247,8 @@ function deactivateUserSession() {
   memberProfile = null;
   memberManagerProfile = null;
   rmGroupMembers = [];
+  referralTreeOrdersByMonth = new Map();
+  referralTreeMonthsLoading.clear();
   cloudDataReady = false;
   isOfflineUserSession = false;
   cloudLoadPromise = null;
@@ -2124,48 +2133,49 @@ function getOrderDate(order) {
 function getOrderTotals(monthKey, closingDay) {
   const range = getMonthDateRange(monthKey, closingDay);
   const orders = getOrders();
-
   let count = 0;
   let points = 0;
 
+  // This account's own orders are stored in its private local/cloud data.
   orders.forEach(order => {
     const date = getOrderDate(order);
-    if (!date) return;
-
-    if (date < range.start || date > range.end) return;
-
+    if (!date || date < range.start || date > range.end) return;
     count += Number(order.count || order.quantity || 0);
     points += Number(order.points || 0);
   });
 
-  return {
-    count,
-    points
-  };
+  // Downline orders are fetched through the ancestor-only RLS policy and cached per month.
+  const descendants = referralTreeOrdersByMonth.get(monthKey) || [];
+  descendants.forEach(order => {
+    const date = new Date(String(order.order_date || order.created_at || "").slice(0,10) + "T00:00:00");
+    if (Number.isNaN(date.getTime()) || date < range.start || date > range.end) return;
+    count += Number(order.count || 0);
+    points += Number(order.points || 0);
+  });
+  return { count, points };
 }
 
 function getReportTotals(monthKey, reportDate, closingDay) {
   const orders = getOrders();
-
   const range = getMonthDateRange(monthKey, closingDay);
-
-  if (!reportDate) {
-    return { count: 0, points: 0 };
-  }
+  if (!reportDate) return { count: 0, points: 0 };
 
   let count = 0;
   let points = 0;
-
   orders.forEach(order => {
     const date = getOrderDate(order);
-    if (!date) return;
-
-    if (date < range.start || date > reportDate) return;
-
+    if (!date || date < range.start || date > reportDate) return;
     count += Number(order.count || order.quantity || 0);
     points += Number(order.points || 0);
   });
 
+  const descendants = referralTreeOrdersByMonth.get(monthKey) || [];
+  descendants.forEach(order => {
+    const date = new Date(String(order.order_date || order.created_at || "").slice(0,10) + "T00:00:00");
+    if (Number.isNaN(date.getTime()) || date < range.start || date > reportDate) return;
+    count += Number(order.count || 0);
+    points += Number(order.points || 0);
+  });
   return { count, points };
 }
 
@@ -2173,8 +2183,27 @@ function getReportTotals(monthKey, reportDate, closingDay) {
    11. ホーム画面の表示
 ======================================== */
 
+function ensureReferralTreeMonthLoaded(monthKey) {
+  if(!activeUserId||!cloudDataReady||!isMemberProfileComplete()) return;
+  if(referralTreeOrdersByMonth.has(monthKey)||referralTreeMonthsLoading.has(monthKey)) return;
+  referralTreeMonthsLoading.add(monthKey);
+  (async()=>{
+    // If another month is currently loading, wait for it before starting this one.
+    if(rmGroupRefreshPromise) await rmGroupRefreshPromise.catch(()=>{});
+    if(referralTreeOrdersByMonth.has(monthKey)) return;
+    const monthInput=document.getElementById("rm-group-month");
+    if(monthInput) monthInput.value=monthKey;
+    await refreshRMGroupDashboard(monthKey);
+  })().catch(error=>{
+    console.warn("紹介ツリーの月度集計を読み込めませんでした。",error);
+  }).finally(()=>{
+    referralTreeMonthsLoading.delete(monthKey);
+  });
+}
+
 function renderHome() {
   const monthKey = getTodayMonth();
+  ensureReferralTreeMonthLoaded(monthKey);
   const data = getMonthSettings(monthKey);
   const closingDay = getValidMonthClosingDay(data);
 
@@ -2191,6 +2220,8 @@ function renderHome() {
 
   const totals = getOrderTotals(monthKey, closingDay);
 
+  setText("actual-count-label", isMemberProfileComplete() ? "紹介ツリー合計個数" : "販売個数");
+  setText("actual-points-label", isMemberProfileComplete() ? "紹介ツリー合計ポイント" : "獲得ポイント");
   setText("goal-count", `${goalCount}個`);
   setText("actual-count", `${totals.count}個`);
   setText("goal-points", `${goalPoints}pt`);
@@ -2366,6 +2397,7 @@ function renderRecentOrders() {
 let selectedMonth = getTodayMonth();
 
 function renderMonthlyPage() {
+  ensureReferralTreeMonthLoaded(selectedMonth);
   const monthLabel = document.getElementById("selected-month");
   const container = document.getElementById("monthly-content");
 
@@ -2398,12 +2430,14 @@ function renderMonthlyPage() {
     `対象期間：${formatDate(range.start)} ～ ${formatDate(range.end)}`;
 
   const count = document.createElement("p");
+  count.id = "monthly-summary-count";
   count.textContent =
-    `販売個数：${totals.count}個 / 目標：${data.goalCount || 0}個`;
+    `${isMemberProfileComplete() ? "紹介ツリー合計個数" : "販売個数"}：${totals.count}個 / 目標：${data.goalCount || 0}個`;
 
   const points = document.createElement("p");
+  points.id = "monthly-summary-points";
   points.textContent =
-    `獲得ポイント：${totals.points.toFixed(2)}pt / 目標：${data.goalPoints || 0}pt`;
+    `${isMemberProfileComplete() ? "紹介ツリー合計ポイント" : "獲得ポイント"}：${totals.points.toFixed(2)}pt / 目標：${data.goalPoints || 0}pt`;
 
   summary.append(period, count, points);
   container.appendChild(summary);
@@ -4227,7 +4261,8 @@ function printMonthlyReport() {
   const root = printDocument("月度実績レポート", formatMonthLabel(selectedMonth));
   appendPrintInfo(root, "対象期間", formatDate(range.start) + " ～ " + formatDate(range.end));
   appendPrintInfo(root, "販売個数", totals.count + "個 / 目標 " + Number(data.goalCount || 0) + "個");
-  appendPrintInfo(root, "獲得ポイント", totals.points.toFixed(2) + "pt / 目標 " + Number(data.goalPoints || 0) + "pt");
+  appendPrintInfo(root, "獲得ポイント（本人＋紹介ツリー）", totals.points.toFixed(2) + "pt / 目標 " + Number(data.goalPoints || 0) + "pt");
+  if (isMemberProfileComplete()) appendPrintInfo(root, "注文明細について", "合計実績には紹介ツリー全員の購入分を含みます。下の注文明細は本人の注文分です。");
   appendPrintInfo(root, "注文金額合計", orders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0).toLocaleString("ja-JP") + "円");
   const reports = Array.isArray(data.reports) ? data.reports : [];
   const reportDates = getReportDates(selectedMonth, reports, closingDay);

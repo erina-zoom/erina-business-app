@@ -270,4 +270,7 @@ create policy "orders_select_owner_or_rm_group" on public.orders
   using (user_id=auth.uid() or public.can_rm_read_order(user_id));
 grant select on public.orders to authenticated;
 
+create index if not exists orders_order_date_user_id_idx
+  on public.orders(order_date,user_id);
+
 commit;
