@@ -750,6 +750,16 @@
 
 </section>
     </section>
+
+    <section id="group-page" class="page">
+      <div class="page-header"><h2>グループ実績</h2><p>RMごとにグループを分けて、メンバー全員の個数・ポイントを確認できます。</p></div>
+      <section class="account-share-panel">
+        <div class="form-group"><label for="group-page-month">表示する月度</label><input type="month" id="group-page-month"></div>
+        <p id="group-page-status" class="account-help" aria-live="polite">月度を選択すると実績を表示します。</p>
+        <div id="group-page-content" class="rm-dashboard-groups"></div>
+      </section>
+    </section>
+
   </main>
 
 
@@ -766,6 +776,11 @@
     <button type="button" class="nav-item" data-page="order">
       <span>🛒</span>
       <span>注文入力</span>
+    </button>
+
+    <button type="button" class="nav-item" data-page="group" hidden>
+      <span>🧩</span>
+      <span>グループ</span>
     </button>
 
     <button type="button" class="nav-item" data-page="customer">
