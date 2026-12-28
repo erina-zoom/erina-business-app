@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=sm-multi-rm-management-v3-20261228">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=sm-multi-rm-management-v3-20261228">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=sm-multi-rm-management-v3-20261228">
-  <link rel="manifest" href="manifest.json?v=sm-multi-rm-management-v3-20261228">
+  <link rel="stylesheet" href="style.css?v=referral-tree-all-ranks-v4-20261228">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=referral-tree-all-ranks-v4-20261228">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=referral-tree-all-ranks-v4-20261228">
+  <link rel="manifest" href="manifest.json?v=referral-tree-all-ranks-v4-20261228">
 </head>
 
 <body>
@@ -698,7 +698,7 @@
   <div id="logged-in-area" hidden>
     <p>ログイン中：</p>
     <strong id="logged-in-email"></strong>
-    <div class="account-member-code"><span>あなたの5桁コード</span><strong id="member-code-display">準備中</strong><button type="button" id="member-code-copy-button" class="secondary-button">コードをコピー</button></div>
+    <div class="account-member-code"><span>あなたの5桁紹介コード（紹介する人に共有）</span><strong id="member-code-display">準備中</strong><button type="button" id="member-code-copy-button" class="secondary-button">コードをコピー</button></div>
     <section id="member-profile-panel" class="account-share-panel" hidden>
       <h4>自分の会員情報（自己購入分）</h4>
       <p class="account-help">初回ログイン時に氏名・ランク・会員番号を登録してください。ここで変更した情報は顧客一覧と注文入力にも反映されます。</p>
@@ -710,19 +710,19 @@
       <button type="button" id="save-member-profile-button">会員情報を保存</button><p id="member-profile-status" class="account-help" aria-live="polite"></p>
     </section>
     <section id="rm-join-panel" class="account-share-panel" hidden>
-      <h4 id="rm-join-heading">RMグループに参加</h4><p id="rm-join-description" class="account-help">所属したいRM本人から5桁コードを教えてもらい、入力してください。</p>
-      <div class="form-group"><label id="rm-join-code-label" for="rm-join-code">RMの5桁コード</label><input type="text" id="rm-join-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="例：12345"></div>
-      <button type="button" id="join-rm-group-button">このRMグループに参加</button>
+      <h4 id="rm-join-heading">紹介者コードを登録</h4><p id="rm-join-description" class="account-help">自分を紹介した人から5桁コードを教えてもらってください。</p>
+      <div class="form-group"><label id="rm-join-code-label" for="rm-join-code">紹介者の5桁コード</label><input type="text" id="rm-join-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="例：12345"></div>
+      <button type="button" id="join-rm-group-button">紹介者に登録する</button>
     </section>
     <div id="member-rm-status" class="account-share-status" hidden></div>
-    <button type="button" id="leave-rm-group-button" class="secondary-button" hidden>現在のRMグループから退出</button>
+    <button type="button" id="leave-rm-group-button" class="secondary-button" hidden>紹介者との所属を解除</button>
     <section id="rm-group-panel" class="account-share-panel" hidden>
       <div class="rm-group-title-row"><div><h4 id="rm-group-heading">RMグループ実績</h4><p id="rm-group-description" class="account-help">あなたのグループに所属するメンバーの実績を表示します。</p></div><button type="button" id="rm-group-refresh-button" class="secondary-button">更新</button></div>
       <div class="form-group"><label for="rm-group-month">表示する月度</label><input type="month" id="rm-group-month"></div>
       <p id="rm-group-period" class="account-help"></p>
       <div class="rm-group-total-grid">
-        <div><span>グループ個数</span><strong id="rm-group-total-count">0個</strong></div><div><span>グループポイント</span><strong id="rm-group-total-points">0.00pt</strong></div>
-        <div><span>注文金額</span><strong id="rm-group-total-amount">0円</strong></div><div><span>注文回数</span><strong id="rm-group-total-orders">0回</strong></div>
+        <div><span>本人＋紹介ツリー 個数</span><strong id="rm-group-total-count">0個</strong></div><div><span>本人＋紹介ツリー ポイント</span><strong id="rm-group-total-points">0.00pt</strong></div>
+        <div><span>本人＋紹介ツリー 金額</span><strong id="rm-group-total-amount">0円</strong></div><div><span>注文回数</span><strong id="rm-group-total-orders">0回</strong></div>
       </div>
       <p id="rm-group-status" class="account-help" aria-live="polite"></p><div id="rm-group-members" class="rm-group-members"></div>
     </section>
@@ -791,9 +791,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=sm-multi-rm-management-v3-20261228"></script>
-<script src="application-form.js?v=sm-multi-rm-management-v3-20261228"></script>
-<script src="pwa.js?v=sm-multi-rm-management-v3-20261228"></script>
+<script src="app.js?v=referral-tree-all-ranks-v4-20261228"></script>
+<script src="application-form.js?v=referral-tree-all-ranks-v4-20261228"></script>
+<script src="pwa.js?v=referral-tree-all-ranks-v4-20261228"></script>
 
 </body>
 </html>

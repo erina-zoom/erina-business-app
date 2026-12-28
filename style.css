@@ -1714,3 +1714,9 @@ body[data-theme="mint"] .welcome-card {
 @media(max-width:420px){.rm-group-total-grid>div,.rm-group-member-stats>div{padding:9px}.rm-group-title-row{flex-wrap:wrap}}
 
 .rm-group-member-descendant{margin-left:18px;border-left:3px solid var(--border-color,#d9dce4)}
+
+
+/* 自由な紹介ツリー */
+.rm-group-member-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.rm-group-member-descendant{border-left:3px solid var(--border-color,#d9dce4)}
+@media(max-width:520px){.rm-group-member-card{margin-left:0!important}.rm-group-member-descendant{margin-left:10px!important}}
