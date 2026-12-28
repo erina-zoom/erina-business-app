@@ -247,8 +247,8 @@ function renderAccountMemberProfile() {
 
 
 function canViewRMGroups() {
-  const rank=String(memberProfile?.rank||"").trim();
-  return rank==="RM"||rank==="SM"||rank==="SM（セールスマスター）";
+  // ランクに関係なく、自分の紹介コードから始まる直下・間接メンバーを表示する。
+  return isMemberProfileComplete(memberProfile);
 }
 async function refreshGroupPage() {
   const panel=document.getElementById("group-page-content");
@@ -257,7 +257,7 @@ async function refreshGroupPage() {
   if(!panel||!activeUserId) return;
   if(!canViewRMGroups()) {
     panel.replaceChildren();
-    if(status) status.textContent="グループ実績はRM・SMのアカウントで確認できます。";
+    if(status) status.textContent="会員情報を登録すると、自分の紹介コードからつながるメンバーの実績を確認できます。";
     return;
   }
   if(!navigator.onLine||!cloudDataReady) {
@@ -290,17 +290,17 @@ async function refreshGroupPage() {
     const group=document.createElement("section");
     group.className="rm-dashboard-group";
     const heading=document.createElement("h3");
-    heading.textContent=(members[0].rm_name||"氏名未登録")+"（RM）";
+    heading.textContent=(members[0].rm_name||"氏名未登録")+"（"+(members[0].member_rank||"会員")+"）の紹介グループ";
     group.appendChild(heading);
     const goal=document.createElement("p");
     goal.className="rm-dashboard-goal";
-    goal.textContent="RM設定目標："+Number(members[0].goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(members[0].goal_points||0).toLocaleString("ja-JP")+"pt";
+    goal.textContent="本人設定目標："+Number(members[0].goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(members[0].goal_points||0).toLocaleString("ja-JP")+"pt";
     group.appendChild(goal);
     members.forEach(member=>{
       const line=document.createElement("div");
       line.className="rm-dashboard-member"+(Number(member.depth)===0?" rm-dashboard-root":"");
       const name=document.createElement("strong");
-      name.textContent=(Number(member.depth)>0?"・":"")+(member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
+      name.textContent=(Number(member.depth)>0?"　".repeat(Math.min(Number(member.depth),5))+"└ ":"★ ")+(member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
       const stats=document.createElement("span");
       stats.textContent=Number(member.item_count||0)+"個 / "+Number(member.points||0).toFixed(2)+"pt";
       line.append(name,stats);
