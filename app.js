@@ -213,17 +213,19 @@ function renderAccountMemberProfile() {
     ? (isMemberProfileComplete()?"登録済みです。変更がある場合はここから更新できます。":"氏名・ランク・会員番号を入力して登録してください。")
     : (activeUserId?"会員コードの準備ができていません。共有機能のSupabase設定を確認してください。":"ログイン後に登録できます。");
   if(join) {
-    join.hidden=!activeUserId||!isMemberProfileComplete()||isSM||Boolean(memberProfile?.manager_user_id);
+    join.hidden=!activeUserId||!isMemberProfileComplete()||(!isSM&&Boolean(memberProfile?.manager_user_id));
     const title=document.getElementById("rm-join-heading");
     const description=document.getElementById("rm-join-description");
     const label=document.getElementById("rm-join-code-label");
     const button=document.getElementById("join-rm-group-button");
-    if(title) title.textContent=isRM?"上位SMに所属":"RMグループに参加";
-    if(description) description.textContent=isRM
-      ?"上位SMの5桁コードを入力すると、このRMと自分の傘下メンバーの実績がSMに共有されます。"
-      :"所属したいRM本人から5桁コードを教えてもらい、入力してください。参加すると、そのRMにあなたの個数・ポイント・注文金額が共有されます。";
-    if(label) label.textContent=(isRM?"SM":"RM")+"の5桁コード";
-    if(button) button.textContent=isRM?"このSMの傘下に参加":"このRMグループに参加";
+    if(title) title.textContent=isSM?"管理するRMを追加":(isRM?"上位SMに所属":"RMグループに参加");
+    if(description) description.textContent=isSM
+      ?"管理したいRM本人の5桁コードを入力してください。追加したRMと、そのRMの傘下にいる全メンバーの個数・ポイント・注文実績を確認できます。RMは複数登録できます。"
+      :(isRM
+        ?"上位SMの5桁コードを入力すると、このRMと自分の傘下メンバーの実績がSMに共有されます。"
+        :"所属したいRM本人から5桁コードを教えてもらい、入力してください。参加すると、そのRMにあなたの個数・ポイント・注文金額が共有されます。");
+    if(label) label.textContent=(isSM?"RM":(isRM?"SM":"RM"))+"の5桁コード";
+    if(button) button.textContent=isSM?"このRMをSMの管理対象に追加":(isRM?"このSMの傘下に参加":"このRMグループに参加");
   }
   if(rm) rm.hidden=!activeUserId||!isLeader;
   const dashboardTitle=document.getElementById("rm-group-heading");
@@ -373,19 +375,27 @@ async function saveMyMemberProfile() {
   }finally{if(button){button.disabled=false;button.textContent="会員情報を保存";}}
 }
 async function joinRMGroupByCode() {
-  if(!activeUserId||!cloudDataReady||isOfflineUserSession){alert("RMグループへの参加にはオンラインでログインしてください。");return;}
+  if(!activeUserId||!cloudDataReady||isOfflineUserSession){alert("グループ登録にはオンラインでログインしてください。");return;}
   const input=document.getElementById("rm-join-code"),code=String(input?.value||"").trim();
-  if(!/^\d{5}$/.test(code)){alert("RMの5桁コードを入力してください。");return;}
+  if(!/^\d{5}$/.test(code)){alert("5桁コードを入力してください。");return;}
   const button=document.getElementById("join-rm-group-button");
   if(button){button.disabled=true;button.textContent="登録しています…";}
+  const joiningRank=memberProfile?.rank||"";
   try{
     const result=await window.supabaseClient.rpc("join_rm_group",{p_rm_code:code});
-    throwIfSupabaseError(result);if(input)input.value="";
-    await loadMemberProfile();alert(memberProfile?.rank==="RM"?"SMの傘下に参加しました。":"RMグループに参加しました。");
+    throwIfSupabaseError(result);
+    if(input)input.value="";
+    await loadMemberProfile();
+    alert(joiningRank==="SM"?"RMをSMの管理対象に追加しました。":(joiningRank==="RM"?"SMの傘下に参加しました。":"RMグループに参加しました。"));
   }catch(error){
-    console.error("RMグループ参加に失敗しました。",error);
-    alert("グループに参加できませんでした。\n"+(error.message||"コードとRMの登録状況を確認してください。"));
-  }finally{if(button){button.disabled=false;button.textContent="このRMグループに参加";}}
+    console.error("RMグループ登録に失敗しました。",error);
+    alert("グループ登録ができませんでした。\n"+(error.message||"5桁コードと相手のランクを確認してください。"));
+  }finally{
+    if(button){
+      button.disabled=false;
+      button.textContent=memberProfile?.rank==="SM"?"このRMをSMの管理対象に追加":(memberProfile?.rank==="RM"?"このSMの傘下に参加":"このRMグループに参加");
+    }
+  }
 }
 async function leaveRMGroup() {
   if(!activeUserId||!memberProfile?.manager_user_id)return;

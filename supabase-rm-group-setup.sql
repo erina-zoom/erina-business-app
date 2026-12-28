@@ -1,5 +1,5 @@
 -- ERINA BUSINESS: member codes, profile setup and RM group sharing
--- Run this file once in Supabase SQL Editor before using the RM sharing UI.
+-- Run this full setup in Supabase SQL Editor. It can be run again after updates to refresh the policies and functions.
 
 create table if not exists public.erina_member_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -147,27 +147,62 @@ returns jsonb language plpgsql security definer set search_path=public
 as $$
 declare
   v_profile public.erina_member_profiles%rowtype;
-  v_parent public.erina_member_profiles%rowtype;
+  v_target public.erina_member_profiles%rowtype;
 begin
   if auth.uid() is null then raise exception 'ログインが必要です。'; end if;
   if coalesce(trim(p_rm_code),'') !~ '^[0-9]{5}$' then raise exception '5桁コードを入力してください。'; end if;
-  select * into v_profile from public.erina_member_profiles where user_id=auth.uid() for update;
+
+  select * into v_profile
+  from public.erina_member_profiles
+  where user_id=auth.uid()
+  for update;
   if not found then raise exception '自分の会員プロフィールを先に登録してください。'; end if;
   if v_profile.rank='' then raise exception '先に自分の会員ランクを登録してください。'; end if;
-  if v_profile.rank='SM' then raise exception 'SMは最上位ランクのため、他のグループには参加できません。'; end if;
-  select * into v_parent from public.erina_member_profiles where trim(member_code)=trim(p_rm_code) limit 1;
+
+  select * into v_target
+  from public.erina_member_profiles
+  where trim(member_code)=trim(p_rm_code)
+  for update;
   if not found then raise exception 'コードが見つかりません。'; end if;
-  if v_parent.user_id=auth.uid() then raise exception '自分自身のグループには参加できません。'; end if;
-  if v_profile.rank='RM' and v_parent.rank<>'SM' then
+  if v_target.user_id=auth.uid() then raise exception '自分自身のグループには参加できません。'; end if;
+
+  -- SM can add multiple RM accounts. Each RM remains the parent of their own team.
+  if v_profile.rank='SM' then
+    if v_target.rank<>'RM' then
+      raise exception 'SMにはRM本人の5桁コードを入力してください。';
+    end if;
+    if v_target.manager_user_id is not null and v_target.manager_user_id<>auth.uid() then
+      raise exception 'このRMは既に別のSMの管理対象です。';
+    end if;
+    update public.erina_member_profiles
+    set manager_user_id=auth.uid(),updated_at=now()
+    where user_id=v_target.user_id;
+    return jsonb_build_object(
+      'joined',true,
+      'added_rm_user_id',v_target.user_id,
+      'manager_user_id',auth.uid(),
+      'manager_rank','SM'
+    );
+  end if;
+
+  -- An RM joins one SM. Other ranks join one RM.
+  if v_profile.rank='RM' and v_target.rank<>'SM' then
     raise exception 'RMはSMの5桁コードを入力してください。';
-  elsif v_profile.rank<>'RM' and v_parent.rank<>'RM' then
+  elsif v_profile.rank not in ('RM','SM') and v_target.rank<>'RM' then
     raise exception 'RM以外のランクはRMの5桁コードを入力してください。';
   end if;
-  if v_profile.manager_user_id is not null and v_profile.manager_user_id<>v_parent.user_id then
+
+  if v_profile.manager_user_id is not null and v_profile.manager_user_id<>v_target.user_id then
     raise exception '既に別のグループに所属しています。先に現在のグループを退出してください。';
   end if;
-  update public.erina_member_profiles set manager_user_id=v_parent.user_id,updated_at=now() where user_id=auth.uid();
-  return jsonb_build_object('joined',true,'manager_user_id',v_parent.user_id,'manager_rank',v_parent.rank);
+  update public.erina_member_profiles
+  set manager_user_id=v_target.user_id,updated_at=now()
+  where user_id=auth.uid();
+  return jsonb_build_object(
+    'joined',true,
+    'manager_user_id',v_target.user_id,
+    'manager_rank',v_target.rank
+  );
 end;
 $$;
 
@@ -260,6 +295,8 @@ grant execute on function public.get_my_rm_manager() to authenticated;
 grant execute on function public.get_my_rm_group_members() to authenticated;
 grant execute on function public.can_rm_read_order(uuid) to authenticated;
 
+-- SM can register multiple RMs; each RM remains over their own single group.
+-- A regular member belongs to only one RM, and an RM can belong to at most one SM.
 -- Existing owner-only orders policies remain. This adds read-only access for the
 -- RM that the member explicitly joined. Inserts/updates/deletes remain owner-only.
 alter table public.orders enable row level security;
