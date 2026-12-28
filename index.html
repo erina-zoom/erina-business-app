@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=auto-update-v5-20261228">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=auto-update-v5-20261228">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=auto-update-v5-20261228">
-  <link rel="manifest" href="manifest.json?v=auto-update-v5-20261228">
+  <link rel="stylesheet" href="style.css?v=auto-update-v6-20261228">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=auto-update-v6-20261228">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=auto-update-v6-20261228">
+  <link rel="manifest" href="manifest.json?v=auto-update-v6-20261228">
 </head>
 
 <body>
@@ -470,6 +470,21 @@
     <!-- =========================
          設定
     ========================== -->
+    <!-- =========================
+         紹介ツリー・グループ実績
+    ========================== -->
+    <section id="group-page" class="page">
+      <h2>紹介ツリー実績</h2>
+      <section class="content-card">
+        <div class="form-group">
+          <label for="group-page-month">表示する月度</label>
+          <input type="month" id="group-page-month">
+        </div>
+        <p id="group-page-status" class="account-help" aria-live="polite">ログインすると紹介ツリーの実績を確認できます。</p>
+        <div id="group-page-content" class="rm-dashboard-groups"></div>
+      </section>
+    </section>
+
     <section id="settings-page" class="page">
 
       <h2>設定</h2>
@@ -775,9 +790,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=auto-update-v5-20261228"></script>
-<script src="application-form.js?v=auto-update-v5-20261228"></script>
-<script src="pwa.js?v=auto-update-v5-20261228"></script>
+<script src="app.js?v=auto-update-v6-20261228"></script>
+<script src="application-form.js?v=auto-update-v6-20261228"></script>
+<script src="pwa.js?v=auto-update-v6-20261228"></script>
 
 </body>
 </html>
