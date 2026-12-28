@@ -273,20 +273,16 @@ function appendRMGroupMemberCard(container,member,totals) {
   card.style.marginLeft=Math.min(depth*14,84)+"px";
   if(depth>1) card.classList.add("rm-group-member-descendant");
   const heading=document.createElement("div"); heading.className="rm-group-member-heading";
-  const name=document.createElement("strong"); name.textContent=member.display_name||"氏名未登録";
-  const rank=document.createElement("span"); rank.className="rm-group-member-rank"; rank.textContent=member.member_rank||"ランク未登録";
-  heading.append(name,rank);
-  const number=document.createElement("p"); number.className="rm-group-member-number";
-  const parentLabel=member.manager_name?"　紹介者："+member.manager_name:"";
-  number.textContent=(member.member_number?"会員番号："+member.member_number:"会員番号：未登録")+parentLabel;
+  const name=document.createElement("strong"); name.textContent="メンバー："+(member.display_name||"氏名未登録");
+  heading.append(name);
   const stats=document.createElement("div"); stats.className="rm-group-member-stats";
-  [["本人個数",totals.count+"個"],["本人ポイント",totals.points.toFixed(2)+"pt"],["本人購入金額",totals.amount.toLocaleString("ja-JP")+"円"],["注文回数",totals.orders+"回"]].forEach(([label,value])=>{
+  [["個数",totals.count+"個"],["ポイント",totals.points.toFixed(2)+"pt"]].forEach(([label,value])=>{
     const item=document.createElement("div");
     const caption=document.createElement("span"); caption.textContent=label;
     const strong=document.createElement("strong"); strong.textContent=value;
     item.append(caption,strong); stats.appendChild(item);
   });
-  card.append(heading,number,stats); container.appendChild(card);
+  card.append(heading,stats); container.appendChild(card);
 }
 
 async function refreshRMGroupDashboard(requestedMonthKey = "") {
