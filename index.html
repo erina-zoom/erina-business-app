@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=nav-order-v1-20261228">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=nav-order-v1-20261228">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=nav-order-v1-20261228">
-  <link rel="manifest" href="manifest.json?v=nav-order-v1-20261228">
+  <link rel="stylesheet" href="style.css?v=settings-account-v1-20261228">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=settings-account-v1-20261228">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=settings-account-v1-20261228">
+  <link rel="manifest" href="manifest.json?v=settings-account-v1-20261228">
 </head>
 
 <body>
@@ -628,22 +628,7 @@
 
       </section>
 
-      <section class="content-card" id="product-condition-section">
-        <h3>商品別価格・ポイント設定</h3>
-        <p class="account-help">ここで変更した価格・ポイントは、このアカウントの注文計算に適用されます。過去に保存した注文の金額・ポイントは変更されません。</p>
-        <div class="form-group">
-          <label for="condition-product-select">商品を選択</label>
-          <select id="condition-product-select">
-            <option value="">商品一覧を読み込み中...</option>
-          </select>
-        </div>
-        <div id="product-condition-editor"></div>
-        <div class="condition-editor-actions">
-          <button type="button" id="save-product-conditions">この商品の設定を保存</button>
-          <button type="button" id="reset-product-conditions" class="secondary-button">基本価格に戻す</button>
-        </div>
-        <p id="product-condition-message" aria-live="polite"></p>
-      </section>
+
 
 
 
@@ -663,14 +648,8 @@
         <p id="backup-message" aria-live="polite"></p>
       </section>
 
-    </section>
-
-    <!-- =========================
-         アカウント
-    ========================== -->
-    <section id="account-page" class="page">
-      <h2>アカウント</h2>
       <section class="content-card" id="account-section">
+        <h3>アカウント管理</h3>
 
   <h3>ログイン・アカウント管理</h3>
 
@@ -749,6 +728,7 @@
   <p id="auth-message"></p>
 
 </section>
+
     </section>
 
     <section id="group-page" class="page">
@@ -793,10 +773,6 @@
       <span>グループ</span>
     </button>
 
-    <button type="button" class="nav-item" data-page="account">
-      <span>👤</span>
-      <span>アカウント</span>
-    </button>
 
     <button type="button" class="nav-item" data-page="settings">
       <span>⚙️</span>
@@ -807,9 +783,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=nav-order-v1-20261228"></script>
-<script src="application-form.js?v=nav-order-v1-20261228"></script>
-<script src="pwa.js?v=nav-order-v1-20261228"></script>
+<script src="app.js?v=settings-account-v1-20261228"></script>
+<script src="application-form.js?v=settings-account-v1-20261228"></script>
+<script src="pwa.js?v=settings-account-v1-20261228"></script>
 
 </body>
 </html>
