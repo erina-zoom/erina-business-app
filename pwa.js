@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "account-login-restore-v2-20261228";
+  const APP_VERSION = "rm-tree-error-v1-20261228";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=account-login-restore-v2-20261228";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=rm-tree-error-v1-20261228";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");
