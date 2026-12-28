@@ -259,7 +259,7 @@ async function refreshGroupPage() {
     if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
     return;
   }
-  const monthKey=/^\\d{4}-\\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
+  const monthKey=/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
   if(monthInput) monthInput.value=monthKey;
   const range=getMonthDateRange(monthKey,getClosingDay());
   const result=await window.supabaseClient.rpc("get_rm_group_dashboard",{
