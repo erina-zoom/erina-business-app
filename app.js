@@ -367,7 +367,8 @@ async function refreshRMGroupDashboard(requestedMonthKey = "") {
   })().catch(error=>{
     console.error("紹介ツリー実績の読み込みに失敗しました。",error);
     const status=document.getElementById("rm-group-status");
-    if(status)status.textContent="紹介ツリーの実績を読み込めませんでした。Supabaseの紹介ツリー設定を確認してください。";
+    const detail=[error?.message,error?.details,error?.hint,error?.code].filter(Boolean).join(" / ");
+    if(status)status.textContent="紹介ツリーの実績を読み込めませんでした。"+(detail?" エラー："+detail:" 詳細はブラウザのコンソールを確認してください。");
   }).finally(()=>{rmGroupRefreshPromise=null;});
   return rmGroupRefreshPromise;
 }
