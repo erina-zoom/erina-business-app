@@ -1791,3 +1791,18 @@ body[data-theme="mint"] .welcome-card {
     font-size: 13px;
   }
 }
+
+/* RM別グループ実績ページ */
+.bottom-nav{display:flex;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.bottom-nav .nav-item{flex:1 0 88px;min-width:88px}
+.bottom-nav .nav-item[hidden]{display:none!important}
+.rm-dashboard-groups{display:grid;gap:16px;margin-top:14px}
+.rm-dashboard-group{min-width:0;padding:14px;border:2px solid var(--primary);border-radius:14px;background:var(--surface)}
+.rm-dashboard-group h3{margin:0 0 12px;padding-bottom:9px;border-bottom:1px solid var(--border);font-size:1.05rem}
+.rm-dashboard-member{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border);line-height:1.5}
+.rm-dashboard-member:last-child{border-bottom:0}
+.rm-dashboard-member strong{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.rm-dashboard-member span{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rm-dashboard-root{font-weight:700}
+@media(min-width:900px){.bottom-nav{justify-content:center;overflow-x:visible}.bottom-nav .nav-item{flex:1 1 0;min-width:0}}
+@media(max-width:520px){.rm-dashboard-group{padding:11px}.rm-dashboard-member{gap:8px;font-size:.92rem}.rm-dashboard-member span{font-size:.88rem}}
