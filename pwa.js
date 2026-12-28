@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "application-form-a4-fullbleed-20261224";
+  const APP_VERSION = "account-login-restore-v2-20261228";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
   const SERVICE_WORKER_URL = "./service-worker.js?v=application-form-a4-fullbleed-20261224";
 
