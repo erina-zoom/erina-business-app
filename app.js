@@ -3819,7 +3819,6 @@ function getProductPrice(product, rank) {
   };
 }
 
-function renderOrderCustomerOptions() {
 
 function renderOrderCustomerDetails() {
   const details=document.getElementById("order-customer-profile"),select=document.getElementById("order-customer");
@@ -3829,6 +3828,8 @@ function renderOrderCustomerDetails() {
   const self=String(customer.id)===String(activeUserId)?"（自己購入分）":"";
   details.textContent=["氏名："+(customer.name||"未登録")+self,"会員番号："+(customer.memberNumber||"未登録"),"ランク："+(customer.rank||"未設定")].join("　／　");
 }
+
+function renderOrderCustomerOptions() {
   const select = document.getElementById("order-customer");
   if (!select) return;
 
