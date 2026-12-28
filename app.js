@@ -1526,6 +1526,10 @@ function changePage(pageName) {
   }
   if (pageName === "account") {
     renderAccountMemberProfile();
+  }
+
+  if (pageName === "group") {
+    renderAccountMemberProfile();
     if (isMemberProfileComplete()) refreshRMGroupDashboard();
   }
 }
