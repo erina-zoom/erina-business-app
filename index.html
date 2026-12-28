@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07192d">
   <meta name="description" content="ERINAの商品・顧客・注文・販売実績管理アプリ">
   <title>ERINA BUSINESS</title>
-  <link rel="stylesheet" href="style.css?v=application-form-pdf-balanced-field-font-v6-20261225">
-  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=application-form-pdf-balanced-field-font-v6-20261225">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=application-form-pdf-balanced-field-font-v6-20261225">
-  <link rel="manifest" href="manifest.json?v=application-form-pdf-balanced-field-font-v6-20261225">
+  <link rel="stylesheet" href="style.css?v=rm-group-sharing-v1-20261228">
+  <link rel="icon" type="image/svg+xml" href="./icons/erina-business.svg?v=rm-group-sharing-v1-20261228">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png?v=rm-group-sharing-v1-20261228">
+  <link rel="manifest" href="manifest.json?v=rm-group-sharing-v1-20261228">
 </head>
 
 <body>
@@ -244,6 +244,7 @@
           <select id="order-customer">
             <option value="">お客様を選択してください</option>
           </select>
+          <p id="order-customer-profile" class="order-customer-profile" aria-live="polite">顧客を選択すると氏名・会員番号・ランクが表示されます。</p>
         </div>
 
         <div class="form-group">
@@ -697,6 +698,34 @@
   <div id="logged-in-area" hidden>
     <p>ログイン中：</p>
     <strong id="logged-in-email"></strong>
+    <div class="account-member-code"><span>あなたの5桁コード</span><strong id="member-code-display">準備中</strong><button type="button" id="member-code-copy-button" class="secondary-button">コードをコピー</button></div>
+    <section id="member-profile-panel" class="account-share-panel" hidden>
+      <h4>自分の会員情報（自己購入分）</h4>
+      <p class="account-help">初回ログイン時に氏名・ランク・会員番号を登録してください。ここで変更した情報は顧客一覧と注文入力にも反映されます。</p>
+      <div class="form-group"><label for="member-profile-name">氏名</label><input type="text" id="member-profile-name" autocomplete="name" placeholder="例：寺岡 智哉"></div>
+      <div class="form-group"><label for="member-profile-rank">現在のERINAランク</label><select id="member-profile-rank">
+        <option value="">ランクを選択してください</option><option value="ホワイト">ホワイト</option><option value="イエロー">イエロー</option><option value="グリーン">グリーン</option><option value="アンバー">アンバー</option><option value="MIT Jr.">MIT Jr.</option><option value="MIT">MIT</option><option value="DM">DM</option><option value="RM">RM</option>
+      </select></div>
+      <div class="form-group"><label for="member-profile-number">会員番号</label><input type="text" id="member-profile-number" placeholder="会員番号を入力"></div>
+      <button type="button" id="save-member-profile-button">会員情報を保存</button><p id="member-profile-status" class="account-help" aria-live="polite"></p>
+    </section>
+    <section id="rm-join-panel" class="account-share-panel" hidden>
+      <h4>RMグループに参加</h4><p class="account-help">所属したいRM本人から5桁コードを教えてもらい、入力してください。参加すると、そのRMにあなたの個数・ポイント・注文金額が共有されます。</p>
+      <div class="form-group"><label for="rm-join-code">RMの5桁コード</label><input type="text" id="rm-join-code" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="例：12345"></div>
+      <button type="button" id="join-rm-group-button">このRMグループに参加</button>
+    </section>
+    <div id="member-rm-status" class="account-share-status" hidden></div>
+    <button type="button" id="leave-rm-group-button" class="secondary-button" hidden>現在のRMグループから退出</button>
+    <section id="rm-group-panel" class="account-share-panel" hidden>
+      <div class="rm-group-title-row"><div><h4>RMグループ実績</h4><p class="account-help">あなたのグループに所属するメンバーの実績を表示します。</p></div><button type="button" id="rm-group-refresh-button" class="secondary-button">更新</button></div>
+      <div class="form-group"><label for="rm-group-month">表示する月度</label><input type="month" id="rm-group-month"></div>
+      <p id="rm-group-period" class="account-help"></p>
+      <div class="rm-group-total-grid">
+        <div><span>グループ個数</span><strong id="rm-group-total-count">0個</strong></div><div><span>グループポイント</span><strong id="rm-group-total-points">0.00pt</strong></div>
+        <div><span>注文金額</span><strong id="rm-group-total-amount">0円</strong></div><div><span>注文回数</span><strong id="rm-group-total-orders">0回</strong></div>
+      </div>
+      <p id="rm-group-status" class="account-help" aria-live="polite"></p><div id="rm-group-members" class="rm-group-members"></div>
+    </section>
     <div id="password-change-area" class="password-change-area">
       <h4>パスワード変更</h4>
       <div class="form-group">
@@ -762,9 +791,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
-<script src="app.js?v=application-form-pdf-balanced-field-font-v6-20261225"></script>
-<script src="application-form.js?v=application-form-pdf-balanced-field-font-v6-20261225"></script>
-<script src="pwa.js?v=application-form-pdf-balanced-field-font-v6-20261225"></script>
+<script src="app.js?v=rm-group-sharing-v1-20261228"></script>
+<script src="application-form.js?v=rm-group-sharing-v1-20261228"></script>
+<script src="pwa.js?v=rm-group-sharing-v1-20261228"></script>
 
 </body>
 </html>

@@ -23,6 +23,10 @@ const PRODUCT_CONDITIONS_STORAGE_KEY = "erinaProductConditions";
 const LEGACY_MIGRATION_OWNER_KEY = "erinaCloudMigrationOwner";
 
 let activeUserId = null;
+let memberProfile = null;
+let memberManagerProfile = null;
+let rmGroupMembers = [];
+let rmGroupRefreshPromise = null;
 let cloudDataReady = false;
 let cloudSyncQueue = Promise.resolve();
 let cloudLoadPromise = null;
@@ -145,6 +149,220 @@ function isUuid(value) {
 function throwIfSupabaseError(result) {
   if (result && result.error) throw result.error;
   return result ? result.data : null;
+}
+
+
+const MEMBER_PROFILE_CACHE_PREFIX = "erinaMemberProfile::user:";
+function memberProfileCacheKey(userId = activeUserId) { return MEMBER_PROFILE_CACHE_PREFIX + String(userId || ""); }
+function isMemberProfileComplete(profile = memberProfile) {
+  return Boolean(profile && String(profile.display_name || "").trim() && String(profile.rank || "").trim() && String(profile.member_number || "").trim());
+}
+function cacheMemberProfile(profile, userId = activeUserId) {
+  if (!userId) return;
+  try {
+    if (profile) localStorage.setItem(memberProfileCacheKey(userId), JSON.stringify(profile));
+    else localStorage.removeItem(memberProfileCacheKey(userId));
+  } catch (error) { console.warn("会員プロフィールを端末に保存できませんでした。", error); }
+}
+function readCachedMemberProfile(userId = activeUserId) {
+  if (!userId) return null;
+  try {
+    const value = localStorage.getItem(memberProfileCacheKey(userId));
+    return value ? JSON.parse(value) : null;
+  } catch (error) { console.warn("会員プロフィールの端末キャッシュを読み込めませんでした。", error); return null; }
+}
+function normalizeRpcObject(value) {
+  if (Array.isArray(value)) return value[0] || null;
+  return value && typeof value === "object" ? value : null;
+}
+function ensureSelfCustomerFromProfile(profile = memberProfile) {
+  if (!activeUserId || !isMemberProfileComplete(profile)) return false;
+  const fields = {
+    name: String(profile.display_name || "").trim(),
+    memberNumber: String(profile.member_number || "").trim(),
+    rank: String(profile.rank || "").trim()
+  };
+  const existing = customers.find(customer => String(customer.id) === String(activeUserId));
+  if (existing) Object.assign(existing, fields, {isSelf:true});
+  else customers.unshift({id:activeUserId,...fields,phone:"",address:"",isSelf:true,createdAt:new Date().toISOString()});
+  saveCustomers();
+  renderCustomers();
+  renderOrderCustomerOptions();
+  return true;
+}
+function renderAccountMemberProfile() {
+  const panel=document.getElementById("member-profile-panel");
+  const code=document.getElementById("member-code-display");
+  const name=document.getElementById("member-profile-name");
+  const rank=document.getElementById("member-profile-rank");
+  const number=document.getElementById("member-profile-number");
+  const join=document.getElementById("rm-join-panel");
+  const rm=document.getElementById("rm-group-panel");
+  const manager=document.getElementById("member-rm-status");
+  const status=document.getElementById("member-profile-status");
+  if(panel) panel.hidden=!activeUserId;
+  if(code) code.textContent=memberProfile?.member_code||"準備中";
+  if(name) name.value=memberProfile?.display_name||"";
+  if(rank) rank.value=memberProfile?.rank||"";
+  if(number) number.value=memberProfile?.member_number||"";
+  if(status) status.textContent=memberProfile
+    ? (isMemberProfileComplete()?"登録済みです。変更がある場合はここから更新できます。":"氏名・ランク・会員番号を入力して登録してください。")
+    : (activeUserId?"会員コードの準備ができていません。共有機能のSupabase設定を確認してください。":"ログイン後に登録できます。");
+  if(join) join.hidden=!activeUserId||!isMemberProfileComplete()||memberProfile?.rank==="RM"||Boolean(memberProfile?.manager_user_id);
+  if(rm) rm.hidden=!activeUserId||memberProfile?.rank!=="RM";
+  if(manager) {
+    manager.hidden=!memberProfile?.manager_user_id;
+    manager.textContent=memberProfile?.manager_user_id
+      ? (memberManagerProfile?.display_name?"所属中："+memberManagerProfile.display_name+"（RM）":"RMグループに所属しています。"):"";
+  }
+  const leave=document.getElementById("leave-rm-group-button");
+  if(leave) leave.hidden=!memberProfile?.manager_user_id;
+  const month=document.getElementById("rm-group-month");
+  if(month&&!month.value) month.value=getTodayMonth();
+}
+function dateToLocalKey(date) {
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+async function loadMemberProfile(supabase=window.supabaseClient) {
+  if(!supabase||!activeUserId) return null;
+  const result=await supabase.rpc("get_my_member_profile");
+  const profile=normalizeRpcObject(throwIfSupabaseError(result));
+  if(!profile) throw new Error("会員プロフィールが見つかりません。");
+  memberProfile=profile; cacheMemberProfile(profile); memberManagerProfile=null;
+  if(profile.manager_user_id) {
+    const managerResult=await supabase.rpc("get_my_rm_manager");
+    memberManagerProfile=normalizeRpcObject(throwIfSupabaseError(managerResult));
+  }
+  ensureSelfCustomerFromProfile(profile); renderAccountMemberProfile();
+  if(profile.rank==="RM") await refreshRMGroupDashboard();
+  else {
+    rmGroupMembers=[];
+    const list=document.getElementById("rm-group-members");
+    if(list) list.replaceChildren();
+  }
+  return profile;
+}
+function appendRMGroupMemberCard(container,member,totals) {
+  const card=document.createElement("article"); card.className="rm-group-member-card";
+  const heading=document.createElement("div"); heading.className="rm-group-member-heading";
+  const name=document.createElement("strong"); name.textContent=member.display_name||"氏名未登録";
+  const rank=document.createElement("span"); rank.className="rm-group-member-rank"; rank.textContent=member.member_rank||"ランク未登録";
+  heading.append(name,rank);
+  const number=document.createElement("p"); number.className="rm-group-member-number";
+  number.textContent=member.member_number?"会員番号："+member.member_number:"会員番号：未登録";
+  const stats=document.createElement("div"); stats.className="rm-group-member-stats";
+  [["個数",totals.count+"個"],["ポイント",totals.points.toFixed(2)+"pt"],["注文金額",totals.amount.toLocaleString("ja-JP")+"円"],["注文回数",totals.orders+"回"]].forEach(([label,value])=>{
+    const item=document.createElement("div"); const caption=document.createElement("span"); caption.textContent=label;
+    const strong=document.createElement("strong"); strong.textContent=value; item.append(caption,strong); stats.appendChild(item);
+  });
+  card.append(heading,number,stats); container.appendChild(card);
+}
+async function refreshRMGroupDashboard() {
+  if(!activeUserId||memberProfile?.rank!=="RM") return;
+  if(!navigator.onLine||!cloudDataReady) {
+    const status=document.getElementById("rm-group-status");
+    if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
+    return;
+  }
+  if(rmGroupRefreshPromise) return rmGroupRefreshPromise;
+  rmGroupRefreshPromise=(async()=>{
+    const supabase=window.supabaseClient;
+    const status=document.getElementById("rm-group-status");
+    const container=document.getElementById("rm-group-members");
+    if(!supabase||!container) return;
+    if(status) status.textContent="グループ実績を読み込んでいます…";
+    const monthInput=document.getElementById("rm-group-month");
+    const monthKey=/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
+    const range=getMonthDateRange(monthKey,getClosingDay());
+    const startKey=dateToLocalKey(range.start),endKey=dateToLocalKey(range.end);
+    const memberResult=await supabase.rpc("get_my_rm_group_members");
+    const memberRows=throwIfSupabaseError(memberResult)||[];
+    rmGroupMembers=Array.isArray(memberRows)?memberRows:[];
+    const allMembers=[{member_user_id:activeUserId,display_name:memberProfile.display_name,member_rank:"RM",member_number:memberProfile.member_number},...rmGroupMembers];
+    const ids=[...new Set(allMembers.map(item=>item.member_user_id).filter(Boolean))];
+    let orders=[];
+    if(ids.length) {
+      const orderResult=await supabase.from("orders").select("user_id,order_date,count,points,total_price,created_at").in("user_id",ids);
+      orders=throwIfSupabaseError(orderResult)||[];
+    }
+    const byUser=new Map();
+    allMembers.forEach(item=>byUser.set(item.member_user_id,{count:0,points:0,amount:0,orders:0}));
+    orders.forEach(order=>{
+      const day=String(order.order_date||order.created_at||"").slice(0,10);
+      if(!day||day<startKey||day>endKey) return;
+      const totals=byUser.get(order.user_id); if(!totals) return;
+      totals.count+=Number(order.count||0); totals.points+=Number(order.points||0);
+      totals.amount+=Number(order.total_price||0); totals.orders+=1;
+    });
+    const total={count:0,points:0,amount:0,orders:0};
+    byUser.forEach(value=>{total.count+=value.count;total.points+=value.points;total.amount+=value.amount;total.orders+=value.orders;});
+    const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+    set("rm-group-total-count",total.count+"個");
+    set("rm-group-total-points",total.points.toFixed(2)+"pt");
+    set("rm-group-total-amount",total.amount.toLocaleString("ja-JP")+"円");
+    set("rm-group-total-orders",total.orders+"回");
+    set("rm-group-period",formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）");
+    container.replaceChildren();
+    if(!rmGroupMembers.length) {
+      const empty=document.createElement("p");empty.className="rm-group-empty";
+      empty.textContent="まだメンバーが登録されていません。5桁コードを共有して、メンバーに入力してもらってください。";
+      container.appendChild(empty);
+    }
+    allMembers.forEach(member=>appendRMGroupMemberCard(container,member,byUser.get(member.member_user_id)||{count:0,points:0,amount:0,orders:0}));
+    if(status) status.textContent="✅ "+rmGroupMembers.length+"人のメンバーを確認しました。";
+  })().catch(error=>{
+    console.error("RMグループ実績の読み込みに失敗しました。",error);
+    const status=document.getElementById("rm-group-status");
+    if(status) status.textContent="グループ実績を読み込めませんでした。Supabaseの共有設定を確認してください。";
+  }).finally(()=>{rmGroupRefreshPromise=null;});
+  return rmGroupRefreshPromise;
+}
+async function saveMyMemberProfile() {
+  if(!activeUserId||!cloudDataReady||isOfflineUserSession){alert("会員情報の登録・変更にはオンラインでログインしてください。");return;}
+  const name=document.getElementById("member-profile-name")?.value.trim()||"";
+  const rank=document.getElementById("member-profile-rank")?.value||"";
+  const number=document.getElementById("member-profile-number")?.value.trim()||"";
+  if(!name||!rank||!number){alert("氏名・ランク・会員番号をすべて入力してください。");return;}
+  const button=document.getElementById("save-member-profile-button");
+  if(button){button.disabled=true;button.textContent="保存しています…";}
+  try{
+    const result=await window.supabaseClient.rpc("update_my_member_profile",{p_display_name:name,p_rank:rank,p_member_number:number});
+    const profile=normalizeRpcObject(throwIfSupabaseError(result));
+    if(!profile)throw new Error("会員情報を保存できませんでした。");
+    memberProfile=profile;cacheMemberProfile(profile);ensureSelfCustomerFromProfile(profile);
+    await loadMemberProfile();
+    const status=document.getElementById("member-profile-status");
+    if(status)status.textContent="✅ 会員情報を保存しました。自己購入分の顧客情報と注文時の表示も更新しました。";
+  }catch(error){
+    console.error("会員情報の保存に失敗しました。",error);
+    alert("会員情報を保存できませんでした。Supabaseの共有設定を確認してください。\n"+(error.message||""));
+  }finally{if(button){button.disabled=false;button.textContent="会員情報を保存";}}
+}
+async function joinRMGroupByCode() {
+  if(!activeUserId||!cloudDataReady||isOfflineUserSession){alert("RMグループへの参加にはオンラインでログインしてください。");return;}
+  const input=document.getElementById("rm-join-code"),code=String(input?.value||"").trim();
+  if(!/^\d{5}$/.test(code)){alert("RMの5桁コードを入力してください。");return;}
+  const button=document.getElementById("join-rm-group-button");
+  if(button){button.disabled=true;button.textContent="登録しています…";}
+  try{
+    const result=await window.supabaseClient.rpc("join_rm_group",{p_rm_code:code});
+    throwIfSupabaseError(result);if(input)input.value="";
+    await loadMemberProfile();alert("RMグループに参加しました。");
+  }catch(error){
+    console.error("RMグループ参加に失敗しました。",error);
+    alert("グループに参加できませんでした。\n"+(error.message||"コードとRMの登録状況を確認してください。"));
+  }finally{if(button){button.disabled=false;button.textContent="このRMグループに参加";}}
+}
+async function leaveRMGroup() {
+  if(!activeUserId||!memberProfile?.manager_user_id)return;
+  if(!confirm("現在のRMグループから退出しますか？"))return;
+  try{
+    const result=await window.supabaseClient.rpc("leave_rm_group");
+    throwIfSupabaseError(result);await loadMemberProfile();alert("RMグループから退出しました。");
+  }catch(error){
+    console.error("RMグループの退出に失敗しました。",error);
+    alert("グループから退出できませんでした。\n"+(error.message||""));
+  }
 }
 
 async function syncCustomersToCloud(supabase, userId, rows) {
@@ -829,6 +1047,10 @@ function loadOfflineUserCache(user, loadError) {
   if (!localStorage.getItem(offlineBaselineStorageKey(user.id))) {
     saveOfflineBaseline(user.id, getUserCacheSnapshot(user.id));
   }
+  memberProfile = readCachedMemberProfile(user.id);
+  memberManagerProfile = null;
+  rmGroupMembers = [];
+  renderAccountMemberProfile();
 
   renderCustomers();
   renderOrderCustomerOptions();
@@ -911,6 +1133,15 @@ async function loadAndActivateUserData(user, version) {
   populateProductConditionProducts();
   renderProductConditionEditor();
   renderErinaProducts();
+  try {
+    await loadMemberProfile(window.supabaseClient);
+  } catch (profileError) {
+    memberProfile = null;
+    memberManagerProfile = null;
+    cacheMemberProfile(null);
+    renderAccountMemberProfile();
+    console.warn("会員コード・RM共有機能の準備ができていません。Supabaseの共有SQL設定が必要です。", profileError);
+  }
   setCloudSyncStatus("✅ このアカウント専用のクラウドデータを読み込みました。");
 }
 
@@ -946,6 +1177,9 @@ async function activateUserSession(user) {
 function deactivateUserSession() {
   authLoadVersion += 1;
   activeUserId = null;
+  memberProfile = null;
+  memberManagerProfile = null;
+  rmGroupMembers = [];
   cloudDataReady = false;
   isOfflineUserSession = false;
   cloudLoadPromise = null;
@@ -972,6 +1206,7 @@ function deactivateUserSession() {
   populateProductConditionProducts();
   renderProductConditionEditor();
   renderErinaProducts();
+  renderAccountMemberProfile();
   setCloudSyncStatus("ゲスト利用中：この端末内だけに保存されます。");
 }
 
@@ -1220,6 +1455,10 @@ function changePage(pageName) {
   if (pageName === "monthly") {
     renderMonthlyPage();
   }
+  if (pageName === "account") {
+    renderAccountMemberProfile();
+    if (memberProfile?.rank === "RM") refreshRMGroupDashboard();
+  }
 }
 
 document.querySelectorAll(".nav-item").forEach(button => {
@@ -1441,7 +1680,7 @@ function renderCustomers() {
     const info = document.createElement("div");
     info.className = "customer-info";
     const name = document.createElement("strong");
-    name.textContent = customer.name;
+    name.textContent = customer.name + (String(customer.id) === String(activeUserId) ? "（自己購入分）" : "");
     const rank = document.createElement("p");
     rank.textContent = "ランク：" + (customer.rank || "未設定");
     info.append(name, rank);
@@ -1471,11 +1710,14 @@ function renderCustomers() {
     editButton.type = "button";
     editButton.textContent = "編集";
     editButton.addEventListener("click", () => editCustomer(customer.id));
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.textContent = "削除";
-    deleteButton.addEventListener("click", () => deleteCustomer(customer.id));
-    actions.append(editButton, deleteButton);
+    actions.appendChild(editButton);
+    if (String(customer.id) !== String(activeUserId)) {
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.textContent = "削除";
+      deleteButton.addEventListener("click", () => deleteCustomer(customer.id));
+      actions.appendChild(deleteButton);
+    }
 
     const historyButton = document.createElement("button");
     historyButton.type = "button";
@@ -1761,6 +2003,9 @@ if (newMemberNumber === null) return;
 function deleteCustomer(id) {
   const customer = customers.find(item => item.id === id);
   if (!customer) return;
+  if (activeUserId && String(id) === String(activeUserId)) {
+    alert("自己購入分の顧客情報はアカウント画面から変更してください。"); return;
+  }
 
   if (!confirm(`${customer.name} さんを削除しますか？`)) {
     return;
@@ -3575,6 +3820,15 @@ function getProductPrice(product, rank) {
 }
 
 function renderOrderCustomerOptions() {
+
+function renderOrderCustomerDetails() {
+  const details=document.getElementById("order-customer-profile"),select=document.getElementById("order-customer");
+  if(!details||!select)return;
+  const customer=select.value?customers.find(item=>String(item.id)===String(select.value)):null;
+  if(!customer){details.textContent="一般購入（会員登録なし）";return;}
+  const self=String(customer.id)===String(activeUserId)?"（自己購入分）":"";
+  details.textContent=["氏名："+(customer.name||"未登録")+self,"会員番号："+(customer.memberNumber||"未登録"),"ランク："+(customer.rank||"未設定")].join("　／　");
+}
   const select = document.getElementById("order-customer");
   if (!select) return;
 
@@ -3590,13 +3844,16 @@ function renderOrderCustomerOptions() {
   customers.forEach(customer => {
     const option = document.createElement("option");
     option.value = customer.id;
-    option.textContent = `${customer.name}（${customer.rank}）`;
+    option.textContent = `${customer.name}${customer.memberNumber ? " / " + customer.memberNumber : ""}（${customer.rank}）${String(customer.id) === String(activeUserId) ? "・自己購入分" : ""}`;
     select.appendChild(option);
   });
 
   if ([...select.options].some(option => option.value === previousValue)) {
     select.value = previousValue;
+  } else if (activeUserId && [...select.options].some(option => option.value === activeUserId)) {
+    select.value = activeUserId;
   }
+  renderOrderCustomerDetails();
   populateOrderCopyOptions();
 }
 
@@ -3797,6 +4054,7 @@ function saveNewOrder() {
 
   renderHome();
   renderMonthlyPage();
+  if (memberProfile?.rank === "RM") refreshRMGroupDashboard();
 
   alert("注文を保存しました！");
 }
@@ -3949,12 +4207,14 @@ function setupOrderFeature() {
 
   renderOrderCustomerOptions();
   renderOrderCart();
+  renderOrderCustomerDetails();
 
   document.getElementById("order-customer")
   ?.addEventListener("change", () => {
     orderCart = [];
     renderOrderCart();
     populateOrderCopyOptions();
+    renderOrderCustomerDetails();
     renderErinaProducts();
   });
   // 注文ランク変更時
@@ -4018,6 +4278,18 @@ async function setupSupabaseAuth() {
   const showMessage = text => {
     if (message) message.textContent = text;
   };
+
+  document.getElementById("save-member-profile-button")?.addEventListener("click", saveMyMemberProfile);
+  document.getElementById("join-rm-group-button")?.addEventListener("click", joinRMGroupByCode);
+  document.getElementById("leave-rm-group-button")?.addEventListener("click", leaveRMGroup);
+  document.getElementById("rm-group-refresh-button")?.addEventListener("click", refreshRMGroupDashboard);
+  document.getElementById("rm-group-month")?.addEventListener("change", refreshRMGroupDashboard);
+  document.getElementById("member-code-copy-button")?.addEventListener("click", async () => {
+    const code = memberProfile?.member_code || "";
+    if (!code) return;
+    try { await navigator.clipboard.writeText(code); showMessage("5桁コードをコピーしました。"); }
+    catch (error) { showMessage("コピーできませんでした。コードを長押ししてコピーしてください。"); }
+  });
 
   const updateAuthDisplay = user => {
     if (user) {
@@ -4236,6 +4508,10 @@ window.setInterval(() => {
     syncOfflineChangesForCurrentUser();
   }
 }, 15000);
+
+window.setInterval(() => {
+  if (navigator.onLine && activeUserId && cloudDataReady && memberProfile?.rank === "RM" && document.visibilityState === "visible") refreshRMGroupDashboard();
+}, 60000);
 
 window.ERINA_APPLICATION_FORM_API = {
   getOrder: id => getOrders().find(order => String(order.id) === String(id)),
