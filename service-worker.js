@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-rm-groups-v1-20261228";
+const SHELL_CACHE = "erina-business-shell-rm-goals-dedupe-v1-20261228";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,22 +8,22 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=rm-groups-v1-20261228",
-  "./app.js?v=rm-groups-v1-20261228",
-  "./application-form.js?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-01.b64?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-02.b64?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-03.b64?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-04.b64?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-05.b64?v=rm-groups-v1-20261228",
-  "./assets/erina-application-form-template-06.b64?v=rm-groups-v1-20261228",
-  "./pwa.js?v=rm-groups-v1-20261228",
+  "./style.css?v=rm-goals-dedupe-v1-20261228",
+  "./app.js?v=rm-goals-dedupe-v1-20261228",
+  "./application-form.js?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-01.b64?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-02.b64?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-03.b64?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-04.b64?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-05.b64?v=rm-goals-dedupe-v1-20261228",
+  "./assets/erina-application-form-template-06.b64?v=rm-goals-dedupe-v1-20261228",
+  "./pwa.js?v=rm-goals-dedupe-v1-20261228",
   "./supabase.js",
-  "./manifest.json?v=rm-groups-v1-20261228",
-  "./icons/erina-business.svg?v=rm-groups-v1-20261228",
-  "./icons/icon-192.png?v=rm-groups-v1-20261228",
-  "./icons/icon-512.png?v=rm-groups-v1-20261228",
-  "./icons/apple-touch-icon.png?v=rm-groups-v1-20261228"
+  "./manifest.json?v=rm-goals-dedupe-v1-20261228",
+  "./icons/erina-business.svg?v=rm-goals-dedupe-v1-20261228",
+  "./icons/icon-192.png?v=rm-goals-dedupe-v1-20261228",
+  "./icons/icon-512.png?v=rm-goals-dedupe-v1-20261228",
+  "./icons/apple-touch-icon.png?v=rm-goals-dedupe-v1-20261228"
 ];
 
 self.addEventListener("install", event => {
