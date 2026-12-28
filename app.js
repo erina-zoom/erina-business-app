@@ -1523,14 +1523,11 @@ function changePage(pageName) {
 
   if (pageName === "monthly") {
     renderMonthlyPage();
+    renderAccountMemberProfile();
+    if (isMemberProfileComplete()) refreshRMGroupDashboard();
   }
   if (pageName === "account") {
     renderAccountMemberProfile();
-  }
-
-  if (pageName === "group") {
-    renderAccountMemberProfile();
-    if (isMemberProfileComplete()) refreshRMGroupDashboard();
   }
 }
 
