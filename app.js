@@ -1292,7 +1292,17 @@ async function loadAndActivateUserData(user, version) {
     memberManagerProfile = null;
     cacheMemberProfile(null);
     renderAccountMemberProfile();
-    console.warn("会員コード・RM共有機能の準備ができていません。Supabaseの共有SQL設定が必要です。", profileError);
+    console.warn("会員コード・紹介ツリー機能の準備ができていません。Supabaseの会員プロフィール設定を確認してください。", profileError);
+  }
+  // ログイン完了時点ですでにグループ画面を開いている場合も、プロフィール読込後に表示を更新する。
+  if (document.getElementById("group-page")?.classList.contains("active")) {
+    try {
+      await refreshGroupPage();
+    } catch (groupError) {
+      console.error("ログイン後の紹介ツリー読み込みに失敗しました。", groupError);
+      const status=document.getElementById("group-page-status");
+      if(status) status.textContent="紹介ツリーを読み込めませんでした："+(groupError?.message||"通信または会員情報を確認してください。");
+    }
   }
   setCloudSyncStatus("✅ このアカウント専用のクラウドデータを読み込みました。");
 }
