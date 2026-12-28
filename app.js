@@ -283,7 +283,7 @@ async function refreshGroupPage() {
   if(!groups.size) {
     const empty=document.createElement("p");
     empty.className="rm-group-empty";
-    empty.textContent="表示できるRMグループがありません。";
+    empty.textContent="まだ紹介メンバーがいません。自分の5桁コードを共有して、メンバーに登録してもらうとここに表示されます。";
     panel.appendChild(empty);
   }
   groups.forEach(members=>{
