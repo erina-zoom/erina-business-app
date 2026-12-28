@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "auto-update-v2-20261228";
+  const APP_VERSION = "auto-update-v3-20261228";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=auto-update-v2-20261228";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=auto-update-v3-20261228";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");
