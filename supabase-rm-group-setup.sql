@@ -19,6 +19,12 @@ create table if not exists public.erina_member_profiles (
   )
 );
 
+alter table public.erina_member_profiles
+  drop constraint if exists erina_member_profiles_rank_check;
+alter table public.erina_member_profiles
+  add constraint erina_member_profiles_rank_check
+  check (rank = '' or rank in ('ホワイト','イエロー','グリーン','アンバー','MIT Jr.','MIT','DM','RM','SM'));
+
 create index if not exists erina_member_profiles_manager_idx
   on public.erina_member_profiles(manager_user_id);
 
@@ -102,104 +108,82 @@ as $$
 $$;
 
 create or replace function public.update_my_member_profile(
-  p_display_name text,
-  p_rank text,
-  p_member_number text
+  p_display_name text,p_rank text,p_member_number text
 )
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
+returns jsonb language plpgsql security definer set search_path=public
 as $$
 declare
   v_profile public.erina_member_profiles%rowtype;
+  v_parent_rank text;
+  v_has_children boolean;
 begin
   if auth.uid() is null then raise exception 'ログインが必要です。'; end if;
-  select * into v_profile
-  from public.erina_member_profiles
-  where user_id = auth.uid()
-  for update;
+  select * into v_profile from public.erina_member_profiles where user_id=auth.uid() for update;
   if not found then raise exception '会員プロフィールが見つかりません。'; end if;
-
-  if coalesce(trim(p_display_name), '') = '' or coalesce(trim(p_member_number), '') = '' then
-    raise exception '氏名・会員番号を入力してください。';
+  if coalesce(trim(p_display_name),'')='' or coalesce(trim(p_member_number),'')='' then raise exception '氏名・会員番号を入力してください。'; end if;
+  if p_rank not in ('ホワイト','イエロー','グリーン','アンバー','MIT Jr.','MIT','DM','RM','SM') then raise exception 'ランクを選択してください。'; end if;
+  v_has_children:=exists(select 1 from public.erina_member_profiles where manager_user_id=auth.uid());
+  if v_has_children and p_rank<>v_profile.rank then raise exception '傘下メンバーが所属しているため、ランクを変更できません。'; end if;
+  v_parent_rank:=null;
+  if v_profile.manager_user_id is not null then
+    select rank into v_parent_rank from public.erina_member_profiles where user_id=v_profile.manager_user_id;
   end if;
-  if p_rank not in ('ホワイト','イエロー','グリーン','アンバー','MIT Jr.','MIT','DM','RM') then
-    raise exception 'ランクを選択してください。';
+  if p_rank='SM' and v_profile.manager_user_id is not null then
+    raise exception 'SMは最上位ランクです。上位グループには所属できません。';
+  elsif p_rank='RM' and v_profile.manager_user_id is not null and v_parent_rank<>'SM' then
+    raise exception 'RMが所属できる上位グループはSMのみです。';
+  elsif p_rank not in ('RM','SM') and v_profile.manager_user_id is not null and v_parent_rank<>'RM' then
+    raise exception 'RMグループに所属してから会員ランクを登録してください。';
   end if;
-  if p_rank = 'RM' and v_profile.manager_user_id is not null then
-    raise exception '他のRMグループに所属中のため、RMには変更できません。先にグループを退出してください。';
-  end if;
-  if p_rank <> 'RM' and exists (
-    select 1 from public.erina_member_profiles where manager_user_id = auth.uid()
-  ) then
-    raise exception 'グループメンバーが所属しているため、RMランクを変更できません。';
-  end if;
-
   update public.erina_member_profiles
-  set display_name = trim(p_display_name),
-      rank = p_rank,
-      member_number = trim(p_member_number),
-      updated_at = now()
-  where user_id = auth.uid()
-  returning * into v_profile;
-
+  set display_name=trim(p_display_name),rank=p_rank,member_number=trim(p_member_number),updated_at=now()
+  where user_id=auth.uid() returning * into v_profile;
   return to_jsonb(v_profile);
 end;
 $$;
 
 create or replace function public.join_rm_group(p_rm_code text)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
+returns jsonb language plpgsql security definer set search_path=public
 as $$
 declare
   v_profile public.erina_member_profiles%rowtype;
-  v_rm_user_id uuid;
+  v_parent public.erina_member_profiles%rowtype;
 begin
   if auth.uid() is null then raise exception 'ログインが必要です。'; end if;
-  if coalesce(trim(p_rm_code), '') !~ '^[0-9]{5}$' then
-    raise exception 'RMの5桁コードを入力してください。';
-  end if;
-
-  select * into v_profile
-  from public.erina_member_profiles
-  where user_id = auth.uid()
-  for update;
+  if coalesce(trim(p_rm_code),'') !~ '^[0-9]{5}$' then raise exception '5桁コードを入力してください。'; end if;
+  select * into v_profile from public.erina_member_profiles where user_id=auth.uid() for update;
   if not found then raise exception '自分の会員プロフィールを先に登録してください。'; end if;
-  if v_profile.rank = 'RM' then
-    raise exception 'RMランクのアカウントは他のRMグループに参加できません。';
+  if v_profile.rank='' then raise exception '先に自分の会員ランクを登録してください。'; end if;
+  if v_profile.rank='SM' then raise exception 'SMは最上位ランクのため、他のグループには参加できません。'; end if;
+  select * into v_parent from public.erina_member_profiles where trim(member_code)=trim(p_rm_code) limit 1;
+  if not found then raise exception 'コードが見つかりません。'; end if;
+  if v_parent.user_id=auth.uid() then raise exception '自分自身のグループには参加できません。'; end if;
+  if v_profile.rank='RM' and v_parent.rank<>'SM' then
+    raise exception 'RMはSMの5桁コードを入力してください。';
+  elsif v_profile.rank<>'RM' and v_parent.rank<>'RM' then
+    raise exception 'RM以外のランクはRMの5桁コードを入力してください。';
   end if;
-
-  select user_id into v_rm_user_id
-  from public.erina_member_profiles
-  where trim(member_code) = trim(p_rm_code) and rank = 'RM'
-  limit 1;
-  if v_rm_user_id is null then raise exception 'コードが見つからないか、RMとして登録されていません。'; end if;
-  if v_rm_user_id = auth.uid() then raise exception '自分自身のグループには参加できません。'; end if;
-  if v_profile.manager_user_id is not null and v_profile.manager_user_id <> v_rm_user_id then
-    raise exception '既に別のRMグループに所属しています。先に退出してください。';
+  if v_profile.manager_user_id is not null and v_profile.manager_user_id<>v_parent.user_id then
+    raise exception '既に別のグループに所属しています。先に現在のグループを退出してください。';
   end if;
-
-  update public.erina_member_profiles
-  set manager_user_id = v_rm_user_id, updated_at = now()
-  where user_id = auth.uid();
-  return jsonb_build_object('joined', true, 'manager_user_id', v_rm_user_id);
+  update public.erina_member_profiles set manager_user_id=v_parent.user_id,updated_at=now() where user_id=auth.uid();
+  return jsonb_build_object('joined',true,'manager_user_id',v_parent.user_id,'manager_rank',v_parent.rank);
 end;
 $$;
 
 create or replace function public.leave_rm_group()
-returns boolean
-language plpgsql
-security definer
-set search_path = public
+returns boolean language plpgsql security definer set search_path=public
 as $$
+declare v_profile public.erina_member_profiles%rowtype;
 begin
   if auth.uid() is null then raise exception 'ログインが必要です。'; end if;
-  update public.erina_member_profiles
-  set manager_user_id = null, updated_at = now()
-  where user_id = auth.uid() and rank <> 'RM';
+  select * into v_profile from public.erina_member_profiles where user_id=auth.uid() for update;
+  if not found then raise exception '会員プロフィールが見つかりません。'; end if;
+  if exists(select 1 from public.erina_member_profiles where manager_user_id=auth.uid()) then
+    raise exception '傘下メンバーがいるため退出できません。先に傘下メンバーを別のグループへ移動してください。';
+  end if;
+  if v_profile.rank='SM' then raise exception 'SMは最上位ランクのため、上位グループから退出する必要はありません。'; end if;
+  update public.erina_member_profiles set manager_user_id=null,updated_at=now() where user_id=auth.uid();
   return true;
 end;
 $$;
@@ -218,49 +202,53 @@ as $$
   limit 1;
 $$;
 
-create or replace function public.get_my_rm_group_members()
-returns table (
-  member_user_id uuid,
-  display_name text,
-  member_rank text,
-  member_number text
-)
-language plpgsql
-security definer
-set search_path = public
+drop function if exists public.get_my_rm_group_members();
+create function public.get_my_rm_group_members()
+returns table(member_user_id uuid,display_name text,member_rank text,member_number text,parent_user_id uuid,manager_name text,depth integer)
+language plpgsql security definer set search_path=public
 as $$
 begin
-  if auth.uid() is null or not exists (
-    select 1 from public.erina_member_profiles
-    where user_id = auth.uid() and rank = 'RM'
-  ) then
-    raise exception 'RMアカウントのみグループ情報を確認できます。';
+  if auth.uid() is null or not exists(select 1 from public.erina_member_profiles where user_id=auth.uid() and rank in ('RM','SM')) then
+    raise exception 'RMまたはSMアカウントのみグループ情報を確認できます.';
   end if;
-
   return query
-  select p.user_id, p.display_name, p.rank, p.member_number
-  from public.erina_member_profiles p
-  where p.manager_user_id = auth.uid()
-  order by p.display_name;
+  with recursive descendants as (
+    select child.user_id,child.manager_user_id,child.display_name,child.rank,child.member_number,
+      parent.display_name as parent_name,1 as level,array[auth.uid(),child.user_id]::uuid[] as visited
+    from public.erina_member_profiles child
+    join public.erina_member_profiles parent on parent.user_id=child.manager_user_id
+    where child.manager_user_id=auth.uid()
+    union all
+    select child.user_id,child.manager_user_id,child.display_name,child.rank,child.member_number,
+      parent.display_name as parent_name,d.level+1,d.visited||child.user_id
+    from public.erina_member_profiles child
+    join descendants d on child.manager_user_id=d.user_id
+    join public.erina_member_profiles parent on parent.user_id=child.manager_user_id
+    where d.level<2 and not child.user_id=any(d.visited)
+  )
+  select d.user_id,d.display_name,d.rank,d.member_number,d.manager_user_id,d.parent_name,d.level
+  from descendants d order by d.level,d.parent_name,d.display_name;
 end;
 $$;
 
 -- This SECURITY DEFINER predicate lets the orders RLS policy check membership
 -- without exposing other users' profile rows through the profile table itself.
 create or replace function public.can_rm_read_order(p_order_user_id uuid)
-returns boolean
-language sql
-security definer
-set search_path = public
+returns boolean language sql security definer set search_path=public
 as $$
-  select exists (
-    select 1
-    from public.erina_member_profiles member_profile
-    join public.erina_member_profiles manager_profile
-      on manager_profile.user_id = member_profile.manager_user_id
-    where member_profile.user_id = p_order_user_id
-      and manager_profile.user_id = auth.uid()
-      and manager_profile.rank = 'RM'
+  with recursive ancestors(manager_user_id,depth) as (
+    select p.manager_user_id,1 from public.erina_member_profiles p
+    where p.user_id=p_order_user_id and p.manager_user_id is not null
+    union all
+    select parent.manager_user_id,a.depth+1
+    from ancestors a join public.erina_member_profiles parent on parent.user_id=a.manager_user_id
+    where parent.manager_user_id is not null and a.depth<2
+  )
+  select exists(
+    select 1 from ancestors a
+    join public.erina_member_profiles manager_profile on manager_profile.user_id=a.manager_user_id
+    where manager_profile.user_id=auth.uid()
+      and ((manager_profile.rank='RM' and a.depth=1) or (manager_profile.rank='SM' and a.depth<=2))
   );
 $$;
 

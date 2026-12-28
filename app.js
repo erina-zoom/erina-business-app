@@ -200,26 +200,51 @@ function renderAccountMemberProfile() {
   const rm=document.getElementById("rm-group-panel");
   const manager=document.getElementById("member-rm-status");
   const status=document.getElementById("member-profile-status");
+  const currentRank=memberProfile?.rank||"";
+  const isRM=currentRank==="RM";
+  const isSM=currentRank==="SM";
+  const isLeader=isRM||isSM;
   if(panel) panel.hidden=!activeUserId;
   if(code) code.textContent=memberProfile?.member_code||"準備中";
   if(name) name.value=memberProfile?.display_name||"";
-  if(rank) rank.value=memberProfile?.rank||"";
+  if(rank) rank.value=currentRank;
   if(number) number.value=memberProfile?.member_number||"";
   if(status) status.textContent=memberProfile
     ? (isMemberProfileComplete()?"登録済みです。変更がある場合はここから更新できます。":"氏名・ランク・会員番号を入力して登録してください。")
     : (activeUserId?"会員コードの準備ができていません。共有機能のSupabase設定を確認してください。":"ログイン後に登録できます。");
-  if(join) join.hidden=!activeUserId||!isMemberProfileComplete()||memberProfile?.rank==="RM"||Boolean(memberProfile?.manager_user_id);
-  if(rm) rm.hidden=!activeUserId||memberProfile?.rank!=="RM";
+  if(join) {
+    join.hidden=!activeUserId||!isMemberProfileComplete()||isSM||Boolean(memberProfile?.manager_user_id);
+    const title=document.getElementById("rm-join-heading");
+    const description=document.getElementById("rm-join-description");
+    const label=document.getElementById("rm-join-code-label");
+    const button=document.getElementById("join-rm-group-button");
+    if(title) title.textContent=isRM?"上位SMに所属":"RMグループに参加";
+    if(description) description.textContent=isRM
+      ?"上位SMの5桁コードを入力すると、このRMと自分の傘下メンバーの実績がSMに共有されます。"
+      :"所属したいRM本人から5桁コードを教えてもらい、入力してください。参加すると、そのRMにあなたの個数・ポイント・注文金額が共有されます。";
+    if(label) label.textContent=(isRM?"SM":"RM")+"の5桁コード";
+    if(button) button.textContent=isRM?"このSMの傘下に参加":"このRMグループに参加";
+  }
+  if(rm) rm.hidden=!activeUserId||!isLeader;
+  const dashboardTitle=document.getElementById("rm-group-heading");
+  const dashboardDescription=document.getElementById("rm-group-description");
+  if(dashboardTitle) dashboardTitle.textContent=isSM?"SM傘下のグループ実績":"RMグループ実績";
+  if(dashboardDescription) dashboardDescription.textContent=isSM
+    ?"傘下のRMと、そのRMに所属する全メンバーの実績を表示します。"
+    :"あなたのRMグループに所属するメンバーの実績を表示します。";
   if(manager) {
     manager.hidden=!memberProfile?.manager_user_id;
+    const parentRank=memberManagerProfile?.rank||"上位";
     manager.textContent=memberProfile?.manager_user_id
-      ? (memberManagerProfile?.display_name?"所属中："+memberManagerProfile.display_name+"（RM）":"RMグループに所属しています。"):"";
+      ? (memberManagerProfile?.display_name?"所属中："+memberManagerProfile.display_name+"（"+parentRank+"）":"上位グループに所属しています。")
+      :"";
   }
   const leave=document.getElementById("leave-rm-group-button");
   if(leave) leave.hidden=!memberProfile?.manager_user_id;
   const month=document.getElementById("rm-group-month");
   if(month&&!month.value) month.value=getTodayMonth();
 }
+
 function dateToLocalKey(date) {
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 }
@@ -234,7 +259,7 @@ async function loadMemberProfile(supabase=window.supabaseClient) {
     memberManagerProfile=normalizeRpcObject(throwIfSupabaseError(managerResult));
   }
   ensureSelfCustomerFromProfile(profile); renderAccountMemberProfile();
-  if(profile.rank==="RM") await refreshRMGroupDashboard();
+  if(["RM","SM"].includes(profile.rank)) await refreshRMGroupDashboard();
   else {
     rmGroupMembers=[];
     const list=document.getElementById("rm-group-members");
@@ -243,22 +268,30 @@ async function loadMemberProfile(supabase=window.supabaseClient) {
   return profile;
 }
 function appendRMGroupMemberCard(container,member,totals) {
-  const card=document.createElement("article"); card.className="rm-group-member-card";
+  const card=document.createElement("article");
+  card.className="rm-group-member-card";
+  const depth=Math.max(1,Number(member.depth)||1);
+  card.dataset.depth=String(depth);
+  if(depth>1) card.classList.add("rm-group-member-descendant");
   const heading=document.createElement("div"); heading.className="rm-group-member-heading";
   const name=document.createElement("strong"); name.textContent=member.display_name||"氏名未登録";
   const rank=document.createElement("span"); rank.className="rm-group-member-rank"; rank.textContent=member.member_rank||"ランク未登録";
   heading.append(name,rank);
   const number=document.createElement("p"); number.className="rm-group-member-number";
-  number.textContent=member.member_number?"会員番号："+member.member_number:"会員番号：未登録";
+  const parentLabel=member.manager_name?"　所属先："+member.manager_name:"";
+  number.textContent=(member.member_number?"会員番号："+member.member_number:"会員番号：未登録")+parentLabel;
   const stats=document.createElement("div"); stats.className="rm-group-member-stats";
   [["個数",totals.count+"個"],["ポイント",totals.points.toFixed(2)+"pt"],["注文金額",totals.amount.toLocaleString("ja-JP")+"円"],["注文回数",totals.orders+"回"]].forEach(([label,value])=>{
-    const item=document.createElement("div"); const caption=document.createElement("span"); caption.textContent=label;
-    const strong=document.createElement("strong"); strong.textContent=value; item.append(caption,strong); stats.appendChild(item);
+    const item=document.createElement("div");
+    const caption=document.createElement("span"); caption.textContent=label;
+    const strong=document.createElement("strong"); strong.textContent=value;
+    item.append(caption,strong); stats.appendChild(item);
   });
   card.append(heading,number,stats); container.appendChild(card);
 }
+
 async function refreshRMGroupDashboard() {
-  if(!activeUserId||memberProfile?.rank!=="RM") return;
+  if(!activeUserId||!["RM","SM"].includes(memberProfile?.rank)) return;
   if(!navigator.onLine||!cloudDataReady) {
     const status=document.getElementById("rm-group-status");
     if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
@@ -278,7 +311,7 @@ async function refreshRMGroupDashboard() {
     const memberResult=await supabase.rpc("get_my_rm_group_members");
     const memberRows=throwIfSupabaseError(memberResult)||[];
     rmGroupMembers=Array.isArray(memberRows)?memberRows:[];
-    const allMembers=[{member_user_id:activeUserId,display_name:memberProfile.display_name,member_rank:"RM",member_number:memberProfile.member_number},...rmGroupMembers];
+    const allMembers=[{member_user_id:activeUserId,display_name:memberProfile.display_name,member_rank:memberProfile.rank,member_number:memberProfile.member_number,depth:0},...rmGroupMembers];
     const ids=[...new Set(allMembers.map(item=>item.member_user_id).filter(Boolean))];
     let orders=[];
     if(ids.length) {
@@ -289,10 +322,10 @@ async function refreshRMGroupDashboard() {
     allMembers.forEach(item=>byUser.set(item.member_user_id,{count:0,points:0,amount:0,orders:0}));
     orders.forEach(order=>{
       const day=String(order.order_date||order.created_at||"").slice(0,10);
-      if(!day||day<startKey||day>endKey) return;
-      const totals=byUser.get(order.user_id); if(!totals) return;
-      totals.count+=Number(order.count||0); totals.points+=Number(order.points||0);
-      totals.amount+=Number(order.total_price||0); totals.orders+=1;
+      if(!day||day<startKey||day>endKey)return;
+      const totals=byUser.get(order.user_id);if(!totals)return;
+      totals.count+=Number(order.count||0);totals.points+=Number(order.points||0);
+      totals.amount+=Number(order.total_price||0);totals.orders+=1;
     });
     const total={count:0,points:0,amount:0,orders:0};
     byUser.forEach(value=>{total.count+=value.count;total.points+=value.points;total.amount+=value.amount;total.orders+=value.orders;});
@@ -309,14 +342,15 @@ async function refreshRMGroupDashboard() {
       container.appendChild(empty);
     }
     allMembers.forEach(member=>appendRMGroupMemberCard(container,member,byUser.get(member.member_user_id)||{count:0,points:0,amount:0,orders:0}));
-    if(status) status.textContent="✅ "+rmGroupMembers.length+"人のメンバーを確認しました。";
+    if(status)status.textContent="✅ 傘下の"+rmGroupMembers.length+"人のメンバーを確認しました。";
   })().catch(error=>{
     console.error("RMグループ実績の読み込みに失敗しました。",error);
     const status=document.getElementById("rm-group-status");
-    if(status) status.textContent="グループ実績を読み込めませんでした。Supabaseの共有設定を確認してください。";
+    if(status)status.textContent="グループ実績を読み込めませんでした。Supabaseの共有設定を確認してください。";
   }).finally(()=>{rmGroupRefreshPromise=null;});
   return rmGroupRefreshPromise;
 }
+
 async function saveMyMemberProfile() {
   if(!activeUserId||!cloudDataReady||isOfflineUserSession){alert("会員情報の登録・変更にはオンラインでログインしてください。");return;}
   const name=document.getElementById("member-profile-name")?.value.trim()||"";
@@ -347,7 +381,7 @@ async function joinRMGroupByCode() {
   try{
     const result=await window.supabaseClient.rpc("join_rm_group",{p_rm_code:code});
     throwIfSupabaseError(result);if(input)input.value="";
-    await loadMemberProfile();alert("RMグループに参加しました。");
+    await loadMemberProfile();alert(memberProfile?.rank==="RM"?"SMの傘下に参加しました。":"RMグループに参加しました。");
   }catch(error){
     console.error("RMグループ参加に失敗しました。",error);
     alert("グループに参加できませんでした。\n"+(error.message||"コードとRMの登録状況を確認してください。"));
@@ -1457,7 +1491,7 @@ function changePage(pageName) {
   }
   if (pageName === "account") {
     renderAccountMemberProfile();
-    if (memberProfile?.rank === "RM") refreshRMGroupDashboard();
+    if (["RM","SM"].includes(memberProfile?.rank)) refreshRMGroupDashboard();
   }
 }
 
@@ -4055,7 +4089,7 @@ function saveNewOrder() {
 
   renderHome();
   renderMonthlyPage();
-  if (memberProfile?.rank === "RM") refreshRMGroupDashboard();
+  if (["RM","SM"].includes(memberProfile?.rank)) refreshRMGroupDashboard();
 
   alert("注文を保存しました！");
 }
@@ -4511,7 +4545,7 @@ window.setInterval(() => {
 }, 15000);
 
 window.setInterval(() => {
-  if (navigator.onLine && activeUserId && cloudDataReady && memberProfile?.rank === "RM" && document.visibilityState === "visible") refreshRMGroupDashboard();
+  if (navigator.onLine && activeUserId && cloudDataReady && ["RM","SM"].includes(memberProfile?.rank) && document.visibilityState === "visible") refreshRMGroupDashboard();
 }, 60000);
 
 window.ERINA_APPLICATION_FORM_API = {

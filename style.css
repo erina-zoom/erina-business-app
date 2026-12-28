@@ -1712,3 +1712,5 @@ body[data-theme="mint"] .welcome-card {
 .rm-group-member-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rm-group-member-stats strong{font-size:1em;overflow-wrap:anywhere}
 .rm-group-empty{padding:12px;color:var(--muted-text,#707887);line-height:1.6}
 @media(max-width:420px){.rm-group-total-grid>div,.rm-group-member-stats>div{padding:9px}.rm-group-title-row{flex-wrap:wrap}}
+
+.rm-group-member-descendant{margin-left:18px;border-left:3px solid var(--border-color,#d9dce4)}
