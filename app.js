@@ -254,10 +254,15 @@ async function refreshGroupPage() {
   const panel=document.getElementById("group-page-content");
   const status=document.getElementById("group-page-status");
   const monthInput=document.getElementById("group-page-month");
-  if(!panel||!activeUserId) return;
+  if(!panel) return;
+  if(!activeUserId) {
+    panel.replaceChildren();
+    if(status) status.textContent="ログインすると、自分の紹介コードからつながるメンバーの実績を確認できます。";
+    return;
+  }
   if(!canViewRMGroups()) {
     panel.replaceChildren();
-    if(status) status.textContent="会員情報を登録すると、自分の紹介コードからつながるメンバーの実績を確認できます。";
+    if(status) status.textContent="会員情報（氏名・ランク・会員番号）を登録すると、紹介ツリーの実績を確認できます。";
     return;
   }
   if(!navigator.onLine||!cloudDataReady) {
@@ -267,6 +272,7 @@ async function refreshGroupPage() {
   const monthKey=/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
   if(monthInput) monthInput.value=monthKey;
   const range=getMonthDateRange(monthKey,getClosingDay());
+  if(status) status.textContent="紹介ツリーの実績を読み込んでいます…";
   const result=await window.supabaseClient.rpc("get_rm_group_dashboard",{
     p_start_date:dateToLocalKey(range.start),
     p_end_date:dateToLocalKey(range.end),
@@ -280,35 +286,49 @@ async function refreshGroupPage() {
     if(!groups.has(key)) groups.set(key,[]);
     groups.get(key).push(row);
   });
-  if(!groups.size) {
-    const empty=document.createElement("p");
-    empty.className="rm-group-empty";
-    empty.textContent="まだ紹介メンバーがいません。自分の5桁コードを共有して、メンバーに登録してもらうとここに表示されます。";
-    panel.appendChild(empty);
-  }
+  let totalCount=0,totalPoints=0,totalMembers=0;
   groups.forEach(members=>{
     const group=document.createElement("section");
     group.className="rm-dashboard-group";
     const heading=document.createElement("h3");
     heading.textContent=(members[0].rm_name||"氏名未登録")+"（"+(members[0].member_rank||"会員")+"）の紹介グループ";
     group.appendChild(heading);
-    const goal=document.createElement("p");
-    goal.className="rm-dashboard-goal";
-    goal.textContent="本人設定目標："+Number(members[0].goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(members[0].goal_points||0).toLocaleString("ja-JP")+"pt";
-    group.appendChild(goal);
+    let groupCount=0,groupPoints=0;
     members.forEach(member=>{
+      const count=Number(member.item_count||0);
+      const points=Number(member.points||0);
+      groupCount+=count;groupPoints+=points;totalMembers++;
       const line=document.createElement("div");
       line.className="rm-dashboard-member"+(Number(member.depth)===0?" rm-dashboard-root":"");
       const name=document.createElement("strong");
       name.textContent=(Number(member.depth)>0?"　".repeat(Math.min(Number(member.depth),5))+"└ ":"★ ")+(member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
       const stats=document.createElement("span");
-      stats.textContent=Number(member.item_count||0)+"個 / "+Number(member.points||0).toFixed(2)+"pt";
+      stats.textContent=count.toLocaleString("ja-JP")+"個 / "+points.toFixed(2)+"pt";
       line.append(name,stats);
       group.appendChild(line);
     });
+    totalCount+=groupCount;totalPoints+=groupPoints;
+    const subtotal=document.createElement("p");
+    subtotal.className="rm-dashboard-goal";
+    subtotal.textContent="グループ合計："+groupCount.toLocaleString("ja-JP")+"個 / "+groupPoints.toFixed(2)+"pt";
+    group.appendChild(subtotal);
     panel.appendChild(group);
   });
-  if(status) status.textContent="✅ "+groups.size+"グループを表示しています。 "+formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）";
+  if(!groups.size) {
+    const empty=document.createElement("p");
+    empty.className="rm-group-empty";
+    empty.textContent="まだ紹介メンバーがいません。自分の5桁コードを共有して、紹介したい人に登録してもらってください。";
+    panel.appendChild(empty);
+  }
+  const summary=document.createElement("section");
+  summary.className="rm-dashboard-group rm-dashboard-summary";
+  const summaryTitle=document.createElement("h3");
+  summaryTitle.textContent="表示中の紹介ツリー合計";
+  const summaryValue=document.createElement("p");
+  summaryValue.textContent=totalCount.toLocaleString("ja-JP")+"個 / "+totalPoints.toFixed(2)+"pt";
+  summary.append(summaryTitle,summaryValue);
+  panel.prepend(summary);
+  if(status) status.textContent="✅ "+groups.size+"グループ・"+totalMembers+"人を表示しています。 "+formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）";
 }
 
 function dateToLocalKey(date) {
