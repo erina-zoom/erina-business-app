@@ -1,6 +1,6 @@
 "use strict";
 
-const SHELL_CACHE = "erina-business-shell-auto-update-v3-20261228";
+const SHELL_CACHE = "erina-business-shell-auto-update-v4-20261228";
 const PRODUCT_CACHE = "erina-business-products-v1";
 const VENDOR_CACHE = "erina-business-vendor-v1";
 const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.registration.scope));
@@ -8,22 +8,22 @@ const PRODUCT_CACHE_KEY = new Request(new URL("__erina_cached_products__", self.
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=auto-update-v3-20261228",
-  "./app.js?v=auto-update-v3-20261228",
-  "./application-form.js?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-01.b64?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-02.b64?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-03.b64?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-04.b64?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-05.b64?v=auto-update-v3-20261228",
-  "./assets/erina-application-form-template-06.b64?v=auto-update-v3-20261228",
-  "./pwa.js?v=auto-update-v3-20261228",
+  "./style.css?v=auto-update-v4-20261228",
+  "./app.js?v=auto-update-v4-20261228",
+  "./application-form.js?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-01.b64?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-02.b64?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-03.b64?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-04.b64?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-05.b64?v=auto-update-v4-20261228",
+  "./assets/erina-application-form-template-06.b64?v=auto-update-v4-20261228",
+  "./pwa.js?v=auto-update-v4-20261228",
   "./supabase.js",
-  "./manifest.json?v=auto-update-v3-20261228",
-  "./icons/erina-business.svg?v=auto-update-v3-20261228",
-  "./icons/icon-192.png?v=auto-update-v3-20261228",
-  "./icons/icon-512.png?v=auto-update-v3-20261228",
-  "./icons/apple-touch-icon.png?v=auto-update-v3-20261228"
+  "./manifest.json?v=auto-update-v4-20261228",
+  "./icons/erina-business.svg?v=auto-update-v4-20261228",
+  "./icons/icon-192.png?v=auto-update-v4-20261228",
+  "./icons/icon-512.png?v=auto-update-v4-20261228",
+  "./icons/apple-touch-icon.png?v=auto-update-v4-20261228"
 ];
 
 self.addEventListener("install", event => {
