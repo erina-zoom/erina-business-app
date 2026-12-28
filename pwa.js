@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "settings-account-v1-20261228";
+  const APP_VERSION = "auto-update-v1-20261228";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=settings-account-v1-20261228";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=auto-update-v1-20261228";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");
@@ -55,9 +55,13 @@
   }
 
   let hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
+  let automaticReloadStarted = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadControllerAtStart) {
-      showUpdateNotice("✅ アプリの新しいバージョンを取得しました。『更新を反映』を押すと切り替わります。");
+    if (hadControllerAtStart && !automaticReloadStarted) {
+      automaticReloadStarted = true;
+      // 新しいService Workerが制御を開始したら自動で最新版へ切り替える。
+      window.location.reload();
+      return;
     }
     hadControllerAtStart = true;
   });
@@ -97,5 +101,5 @@
     if (navigator.onLine && currentRegistration) {
       currentRegistration.update().catch(() => {});
     }
-  }, 30 * 60 * 1000);
+  }, 5 * 60 * 1000);
 })();
