@@ -1806,3 +1806,23 @@ body[data-theme="mint"] .welcome-card {
 .rm-dashboard-root{font-weight:700}
 @media(min-width:900px){.bottom-nav{justify-content:center;overflow-x:visible}.bottom-nav .nav-item{flex:1 1 0;min-width:0}}
 @media(max-width:520px){.rm-dashboard-group{padding:11px}.rm-dashboard-member{gap:8px;font-size:.92rem}.rm-dashboard-member span{font-size:.88rem}}
+
+
+/* 固定ナビゲーション：横スライドを廃止して全タブを常時表示 */
+.bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-content: stretch;
+  overflow: visible;
+  overflow-x: visible;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: auto;
+}
+.bottom-nav .nav-item {
+  flex: initial;
+  min-width: 0;
+  width: 100%;
+  padding-left: 1px;
+  padding-right: 1px;
+  white-space: nowrap;
+}
