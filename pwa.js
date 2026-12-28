@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "rm-group-tab-visible-v1-20261228";
+  const APP_VERSION = "rm-group-tab-visible-v2-20261228";
   const VERSION_KEY = "erinaBusinessInstalledVersion";
-  const SERVICE_WORKER_URL = "./service-worker.js?v=rm-group-tab-visible-v1-20261228";
+  const SERVICE_WORKER_URL = "./service-worker.js?v=rm-group-tab-visible-v2-20261228";
 
   const connectionBanner = document.getElementById("connection-status");
   const updateBanner = document.getElementById("app-update-notice");
