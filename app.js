@@ -225,7 +225,7 @@ function renderAccountMemberProfile() {
   }
   if(dashboard) dashboard.hidden=!activeUserId||!isMemberProfileComplete();
   const groupNav=document.querySelector('[data-page="group"]');
-  if(groupNav) groupNav.hidden=!canViewRMGroups();
+  if(groupNav) groupNav.hidden=false;
   const dashboardTitle=document.getElementById("rm-group-heading");
   const dashboardDescription=document.getElementById("rm-group-description");
   if(dashboardTitle) dashboardTitle.textContent="紹介ツリー実績";
@@ -254,7 +254,12 @@ async function refreshGroupPage() {
   const panel=document.getElementById("group-page-content");
   const status=document.getElementById("group-page-status");
   const monthInput=document.getElementById("group-page-month");
-  if(!panel||!activeUserId||!canViewRMGroups()) return;
+  if(!panel||!activeUserId) return;
+  if(!canViewRMGroups()) {
+    panel.replaceChildren();
+    if(status) status.textContent="グループ実績はRM・SMのアカウントで確認できます。";
+    return;
+  }
   if(!navigator.onLine||!cloudDataReady) {
     if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
     return;
