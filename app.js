@@ -257,30 +257,45 @@ async function refreshGroupPage() {
   if(!panel) return;
   if(!activeUserId) {
     panel.replaceChildren();
-    if(status) status.textContent="ログインすると、自分の紹介コードからつながるメンバーの実績を確認できます。";
+    if(status) status.textContent="ログインすると、紹介ツリーの目標・実績を確認できます。";
     return;
   }
   if(!canViewRMGroups()) {
     panel.replaceChildren();
-    if(status) status.textContent="会員情報（氏名・ランク・会員番号）を登録すると、紹介ツリーの実績を確認できます。";
+    if(status) status.textContent="会員情報（氏名・ランク・会員番号）を登録してください。";
     return;
   }
   if(!navigator.onLine||!cloudDataReady) {
     if(status) status.textContent="オンライン時にグループ実績を読み込めます。";
     return;
   }
-  const monthKey=/^\d{4}-\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
+  const monthKey=/^\\d{4}-\\d{2}$/.test(monthInput?.value||"")?monthInput.value:getTodayMonth();
   if(monthInput) monthInput.value=monthKey;
   const range=getMonthDateRange(monthKey,getClosingDay());
-  if(status) status.textContent="紹介ツリーの実績を読み込んでいます…";
-  // 2引数版RPCを使用して、PostgRESTのオーバーロード解決・スキーマキャッシュによる
-  // 3引数版の呼び出し失敗を避ける。月度の集計範囲は上で日付として確定済み。
+  if(status) status.textContent="紹介ツリーの目標・実績を読み込んでいます…";
   const result=await window.supabaseClient.rpc("get_rm_group_dashboard",{
     p_start_date:dateToLocalKey(range.start),
-    p_end_date:dateToLocalKey(range.end)
+    p_end_date:dateToLocalKey(range.end),
+    p_month_key:monthKey
   });
   const rows=throwIfSupabaseError(result)||[];
   panel.replaceChildren();
+  if(rows[0]?.visibility_mode==="goal_only") {
+    const row=rows[0];
+    const card=document.createElement("section");
+    card.className="rm-dashboard-group rm-dashboard-summary";
+    const heading=document.createElement("h3");
+    heading.textContent=(row.rm_name||"紹介者")+"が設定した今月の目標";
+    const goal=document.createElement("p");
+    goal.textContent="目標："+Number(row.goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(row.goal_points||0).toFixed(2)+"pt";
+    const remaining=document.createElement("p");
+    remaining.className="rm-dashboard-goal";
+    remaining.textContent="目標達成まであと："+Number(row.remaining_count||0).toLocaleString("ja-JP")+"個 / "+Number(row.remaining_points||0).toFixed(2)+"pt";
+    card.append(heading,goal,remaining);
+    panel.appendChild(card);
+    if(status) status.textContent="✅ "+(row.rm_name||"紹介者")+"の設定目標を表示しています。個人別の実績詳細は表示されません。 "+formatMonthLabel(monthKey);
+    return;
+  }
   const groups=new Map();
   rows.forEach(row=>{
     const key=String(row.rm_user_id);
@@ -309,10 +324,16 @@ async function refreshGroupPage() {
       group.appendChild(line);
     });
     totalCount+=groupCount;totalPoints+=groupPoints;
+    const goal=document.createElement("p");
+    goal.className="rm-dashboard-goal";
+    goal.textContent="設定目標："+Number(members[0].goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(members[0].goal_points||0).toFixed(2)+"pt";
+    const remaining=document.createElement("p");
+    remaining.className="rm-dashboard-goal";
+    remaining.textContent="目標まであと："+Math.max(Number(members[0].goal_count||0)-groupCount,0).toLocaleString("ja-JP")+"個 / "+Math.max(Number(members[0].goal_points||0)-groupPoints,0).toFixed(2)+"pt";
     const subtotal=document.createElement("p");
     subtotal.className="rm-dashboard-goal";
     subtotal.textContent="グループ合計："+groupCount.toLocaleString("ja-JP")+"個 / "+groupPoints.toFixed(2)+"pt";
-    group.appendChild(subtotal);
+    group.append(goal,remaining,subtotal);
     panel.appendChild(group);
   });
   if(!groups.size) {
@@ -329,7 +350,7 @@ async function refreshGroupPage() {
   summaryValue.textContent=totalCount.toLocaleString("ja-JP")+"個 / "+totalPoints.toFixed(2)+"pt";
   summary.append(summaryTitle,summaryValue);
   panel.prepend(summary);
-  if(status) status.textContent="✅ "+groups.size+"グループ・"+totalMembers+"人を表示しています。 "+formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）";
+  if(status) status.textContent="✅ "+groups.size+"グループ・"+totalMembers+"人の個別実績を表示しています。 "+formatMonthLabel(monthKey)+"（"+formatDate(range.start)+" ～ "+formatDate(range.end)+"）";
 }
 
 function dateToLocalKey(date) {
