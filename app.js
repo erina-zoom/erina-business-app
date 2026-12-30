@@ -273,10 +273,11 @@ async function refreshGroupPage() {
   if(monthInput) monthInput.value=monthKey;
   const range=getMonthDateRange(monthKey,getClosingDay());
   if(status) status.textContent="紹介ツリーの実績を読み込んでいます…";
+  // 2引数版RPCを使用して、PostgRESTのオーバーロード解決・スキーマキャッシュによる
+  // 3引数版の呼び出し失敗を避ける。月度の集計範囲は上で日付として確定済み。
   const result=await window.supabaseClient.rpc("get_rm_group_dashboard",{
     p_start_date:dateToLocalKey(range.start),
-    p_end_date:dateToLocalKey(range.end),
-    p_month_key:monthKey
+    p_end_date:dateToLocalKey(range.end)
   });
   const rows=throwIfSupabaseError(result)||[];
   panel.replaceChildren();
