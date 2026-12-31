@@ -3329,37 +3329,27 @@ let erinaProducts = [];
 
 // 商品カテゴリー：既存の登録値を優先し、未設定の商品のみ名前から自動分類
 function inferProductCategory(product) {
-  const existingCategory = String(product.category || "").trim();
-  if (existingCategory) return existingCategory;
+  if (isPromotionalProduct(product)) return "販促品";
 
-  const name = String(product.name || "").toLowerCase().replace(/[\s　・･_-]/g, "");
-  const rules = [
-    {
-      category: "ボディケア",
-      keywords: ["ボディ", "ハンド", "フット", "シャンプー", "コンディショナー", "ボディソープ", "バス", "入浴", "デオドラント"]
-    },
-    {
-      category: "スキンケア・化粧品",
-      keywords: ["フェーシャル", "フェイシャル", "スクラブ", "ウォッシュ", "トーナー", "フレッシュナー", "モイスチャ", "ナイトクリーム", "jオイル", "クレンジング", "ローション", "セラム", "美容液", "フェイス", "クリーム", "化粧", "オイル", "パック"]
-    },
-    {
-      category: "健康食品・サプリメント",
-      keywords: ["サプリ", "カプセル", "タブレット", "ビタミン", "ミネラル", "オメガ", "高麗人参", "プロテイン", "コラーゲン", "健康食品", "栄養", "酵素"]
-    },
-    {
-      category: "ドリンク・飲料",
-      keywords: ["ジュース", "ドリンク", "飲料", "コーヒー", "ティー", "お茶", "茶", "ウォーター", "水"]
-    },
-    {
-      category: "日用品",
-      keywords: ["洗剤", "除菌", "消臭", "掃除", "キッチン", "洗濯", "タオル", "歯ブラシ", "歯磨き"]
-    }
-  ];
+  const source = [
+    product.category, product.type, product.kind, product.product_type,
+    product.productType, product.name
+  ].map(value => String(value || "").toLowerCase()).join(" ")
+    .replace(/[\\s　・･_-]/g, "");
 
-  const matched = rules.find(rule =>
-    rule.keywords.some(keyword => name.includes(keyword.toLowerCase().replace(/[\s　・･_-]/g, "")))
-  );
-  return matched ? matched.category : "その他";
+  const skincareKeywords = ["スキンケア","化粧品","フェーシャル","フェイシャル","スクラブ","ウォッシュ","トーナー","フレッシュナー","モイスチャ","ナイトクリーム","jオイル","クレンジング","ローション","セラム","美容液","フェイス","クリーム","化粧","オイル","パック","ボディ","ハンド","フット","シャンプー","コンディショナー","ボディソープ","バス","入浴","デオドラント"];
+  const healthKeywords = ["ヘルスケア","健康食品","サプリ","カプセル","タブレット","ビタミン","ミネラル","オメガ","高麗人参","プロテイン","コラーゲン","栄養","酵素","ジュース","ドリンク","飲料","コーヒー","ティー","お茶","茶","ウォーター","水"];
+  const lifestyleKeywords = ["生活用品","日用品","洗剤","除菌","消臭","掃除","キッチン","洗濯","タオル","歯ブラシ","歯磨き"];
+
+  if (skincareKeywords.some(keyword => source.includes(keyword))) return "スキンケア類";
+  if (healthKeywords.some(keyword => source.includes(keyword))) return "ヘルスケア類";
+  if (lifestyleKeywords.some(keyword => source.includes(keyword))) return "生活用品";
+
+  const existing = String(product.category || "").trim();
+  if (existing.includes("販促")) return "販促品";
+  if (existing.includes("スキン") || existing.includes("ボディ")) return "スキンケア類";
+  if (existing.includes("健康") || existing.includes("飲料") || existing.includes("ドリンク")) return "ヘルスケア類";
+  return "生活用品";
 }
 
 function populateProductCategoryFilter() {
@@ -3367,7 +3357,7 @@ function populateProductCategoryFilter() {
   if (!filter) return;
 
   const selected = filter.value;
-  const categoryOrder = ["スキンケア・化粧品","健康食品・サプリメント","ドリンク・飲料","ボディケア","日用品","その他"];
+  const categoryOrder = ["スキンケア類","ヘルスケア類","生活用品","販促品"];
   const categories = [...new Set(
     erinaProducts.map(product => String(product.category || "").trim()).filter(Boolean)
   )].sort((a,b) => {
