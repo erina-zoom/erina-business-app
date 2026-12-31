@@ -3327,11 +3327,13 @@ function populateProductCategoryFilter() {
   if (!filter) return;
 
   const selected = filter.value;
+  const categoryOrder = ["スキンケア・化粧品","健康食品・サプリメント","ドリンク・飲料","ボディケア","日用品","その他"];
   const categories = [...new Set(
-    erinaProducts
-      .map(product => String(product.category || "").trim())
-      .filter(Boolean)
-  )].sort((a, b) => a.localeCompare(b, "ja"));
+    erinaProducts.map(product => String(product.category || "").trim()).filter(Boolean)
+  )].sort((a,b) => {
+    const ai=categoryOrder.indexOf(a), bi=categoryOrder.indexOf(b);
+    return (ai<0?999:ai)-(bi<0?999:bi) || a.localeCompare(b,"ja");
+  });
 
   filter.replaceChildren();
   const allOption = document.createElement("option");
@@ -3765,11 +3767,16 @@ function renderErinaProducts() {
   const customer = getCustomerRankForOrder();
   const selectedRank = customer?.rank || "おすすめ";
   const favorites = getFavoriteProductIds();
+  const categoryOrder = ["スキンケア・化粧品","健康食品・サプリメント","ドリンク・飲料","ボディケア","日用品","その他"];
   const filteredProducts = erinaProducts.filter(product => {
     const matchesKeyword = (product.name || "").toLowerCase().includes(keyword);
     const matchesCategory = !selectedCategory || product.category === selectedCategory;
     const matchesFavorite = !showFavoritesOnly || favorites.includes(String(product.id));
     return matchesKeyword && matchesCategory && matchesFavorite;
+  }).sort((a,b) => {
+    const ai=categoryOrder.indexOf(String(a.category||"その他"));
+    const bi=categoryOrder.indexOf(String(b.category||"その他"));
+    return (ai<0?999:ai)-(bi<0?999:bi) || String(a.name||"").localeCompare(String(b.name||""),"ja");
   });
 
   productList.replaceChildren();
