@@ -322,6 +322,46 @@ async function refreshGroupPage() {
       stats.textContent=count.toLocaleString("ja-JP")+"個 / "+points.toFixed(2)+"pt";
       line.append(name,stats);
       group.appendChild(line);
+      if(member.visibility_mode==="details") {
+        const detailButton=document.createElement("button");
+        detailButton.type="button";
+        detailButton.className="secondary-button rm-member-detail-toggle";
+        detailButton.textContent="詳細を見る";
+        const detailPanel=document.createElement("div");
+        detailPanel.className="rm-member-order-details";
+        detailPanel.hidden=true;
+        detailButton.addEventListener("click",()=>{
+          detailPanel.hidden=!detailPanel.hidden;
+          detailButton.textContent=detailPanel.hidden?"詳細を見る":"詳細を閉じる";
+        });
+        const orders=Array.isArray(member.order_details)?member.order_details:[];
+        if(!orders.length) {
+          const empty=document.createElement("p");
+          empty.textContent="この月の注文はありません。";
+          detailPanel.appendChild(empty);
+        }
+        orders.forEach(order=>{
+          const orderCard=document.createElement("article");
+          orderCard.className="rm-member-order-card";
+          const orderHeading=document.createElement("h4");
+          orderHeading.textContent=(order.order_date||"日付未設定")+"｜"+(order.customer_name||"一般購入")+"｜"+(order.rank||"ランク未設定");
+          orderCard.appendChild(orderHeading);
+          (Array.isArray(order.items)?order.items:[]).forEach(item=>{
+            const itemLine=document.createElement("p");
+            const quantity=Number(item.quantity||0);
+            const unitPrice=Number(item.unitPrice||0);
+            const subtotal=Number(item.subtotal??unitPrice*quantity);
+            itemLine.textContent=(item.name||"商品")+"："+quantity+"個 × "+unitPrice.toLocaleString("ja-JP")+"円 = "+subtotal.toLocaleString("ja-JP")+"円";
+            orderCard.appendChild(itemLine);
+          });
+          const totals=document.createElement("p");
+          totals.className="rm-dashboard-goal";
+          totals.textContent="注文合計："+Number(order.total_price||0).toLocaleString("ja-JP")+"円 / "+Number(order.count||0)+"個 / "+Number(order.points||0).toFixed(2)+"pt";
+          orderCard.appendChild(totals);
+          detailPanel.appendChild(orderCard);
+        });
+        group.append(detailButton,detailPanel);
+      }
     });
     totalCount+=groupCount;totalPoints+=groupPoints;
     const goal=document.createElement("p");
