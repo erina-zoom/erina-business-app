@@ -3786,6 +3786,97 @@ document.getElementById("favorites-filter-toggle")?.addEventListener("click", ()
   renderErinaProducts();
 });
 
+const ERINA_PRODUCT_DISPLAY_ORDER = {
+  "スキンケア類": [
+    "フェーシャルスクラブクリーム",
+    "ジェントルウォッシュ",
+    "トーナー＆フレッシュナー",
+    "モイスチャライザー",
+    "ナイトクリーム",
+    "Jオイル",
+    "エリナ ノビレチュラ ホワイトニングエッセンス",
+    "GWSエッセンス",
+    "スキンライトナークリーム",
+    "サンスクリーンモイスチャライザー",
+    "フェースコンディショニングパウダー",
+    "ベータジンセン AOトーナー",
+    "ベータジンセン AO デイクリーム",
+    "RJトリートメントシャンプー"
+  ],
+  "ヘルスケア類": [
+    "Aプロテインブレンド",
+    "Bファイバーブレンド",
+    "Cナチュラルエナジー",
+    "ABCクイック",
+    "プロポリス",
+    "ローヤルゼリー",
+    "ビーポラン",
+    "エリナ ノビレチンプラス",
+    "イムノバリア",
+    "メガ オメガ3",
+    "ジョイントジョイ",
+    "NCM",
+    "エリナ グリーン",
+    "エリナ アイケア",
+    "メガ カルシウム",
+    "ロイテリナ チューワブル タブレット",
+    "キトサンファイバードリンク",
+    "ザ・ビューティーコラージュ ブルミエール",
+    "エリナ 果菜",
+    "エリナ高麗人参エキス",
+    "レモン アロエ濃縮ジュース",
+    "アップルピーチ アロエ濃縮ジュース",
+    "クランベリー アロエ濃縮ジュース",
+    "エリラックス"
+  ],
+  "生活用品": [
+    "オールパーパスクリーナー",
+    "P歯磨き（2本入り）",
+    "ケリーナⅡ浄水器",
+    "カーボリンⅡ（ケリーナⅡ用）",
+    "カーボリン（ケリーナ用）",
+    "セラリン"
+  ],
+  "販促品": [
+    "スクラブサンプル（敏感肌用）",
+    "エリナ泡立てネット",
+    "パウダーケース（パフ付き）",
+    "パウダーケース用パフ",
+    "トーナー＆フレッシュナー用泡立てボトル（350mL）",
+    "ポンプ 乳液用",
+    "ポンプ ジェントルウォッシュ用",
+    "ポンプ RJトリートメントシャンプー用",
+    "ＡＢＣシェーカー",
+    "Ａ詰替容器",
+    "B詰替容器",
+    "C詰替容器",
+    "ABC用 スプーン",
+    "詰替容器",
+    "計量スプーン",
+    "ポンプ オールパーパスクリーナー 本体用",
+    "計量ボトル",
+    "スプレー付き計量ボトル",
+    "贈答箱（1個用）",
+    "贈答箱（3個用）",
+    "「豊かな人生を築くための13原則」フランク・E・アーティス著",
+    "ビジネスバインダー",
+    "デザイン紙袋",
+    "紙袋（小）"
+  ]
+};
+
+function normalizeProductOrderName(name) {
+  return String(name || "").normalize("NFKC").replace(/[\\s　]/g, "").toLowerCase();
+}
+
+function getProductDisplayOrder(product) {
+  const category = inferProductCategory(product);
+  const names = ERINA_PRODUCT_DISPLAY_ORDER[category] || [];
+  const target = normalizeProductOrderName(product.name);
+  const index = names.findIndex(name => normalizeProductOrderName(name) === target);
+  return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+}
+
 function renderErinaProducts() {
   const productList = document.getElementById("product-list");
   const searchInput = document.getElementById("product-search");
@@ -3798,6 +3889,7 @@ function renderErinaProducts() {
   const selectedRank = customer?.rank || "おすすめ";
   const favorites = getFavoriteProductIds();
   const categoryOrder = ["スキンケア類","ヘルスケア類","生活用品","販促品"];
+  const originalOrder = new Map(erinaProducts.map((product, index) => [String(product.id), index]));
   const filteredProducts = erinaProducts.filter(product => {
     const matchesKeyword = (product.name || "").toLowerCase().includes(keyword);
     const matchesCategory = !selectedCategory || inferProductCategory(product) === selectedCategory;
@@ -3806,7 +3898,9 @@ function renderErinaProducts() {
   }).sort((a,b) => {
     const ai=categoryOrder.indexOf(inferProductCategory(a));
     const bi=categoryOrder.indexOf(inferProductCategory(b));
-    return (ai<0?999:ai)-(bi<0?999:bi) || String(a.name||"").localeCompare(String(b.name||""),"ja");
+    return (ai<0?999:ai)-(bi<0?999:bi)
+      || getProductDisplayOrder(a)-getProductDisplayOrder(b)
+      || (originalOrder.get(String(a.id)) ?? 0)-(originalOrder.get(String(b.id)) ?? 0);
   });
 
   productList.replaceChildren();
