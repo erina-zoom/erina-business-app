@@ -75,6 +75,9 @@ function createFormPage(order,image){
  const customerName=order.customerName||customer.name||"";
  const memberNumber=formatMemberNumber(order.customerMemberNumber||customer.memberNumber||"");
  const customerAddress=order.customerAddress||customer.address||"";
+ const referrer=API.getCustomers().find(v=>String(v.id)===String(order.referrerCustomerId))||{};
+ const referrerName=order.referrerName||referrer.name||customer.referrerName||"";
+ const referrerNumber=formatMemberNumber(order.referrerMemberNumber||referrer.memberNumber||customer.referrerMemberNumber||"");
  const phone=formatPhoneNumber(order.customerPhone||customer.phone||"");
 
  // お客様氏名・会員番号・住所はラベルの右側に、帳票本文と同程度の大きさで配置。
@@ -83,6 +86,12 @@ function createFormPage(order,image){
  putText(ctx,s,left,top,memberNumber.slice(2,4),300,201,48,19,"center");
  putText(ctx,s,left,top,memberNumber.slice(4,9),416,201,88,19,"center");
  putText(ctx,s,left,top,customerAddress,155,246,360,18,"left");
+
+ // 紹介者は伝票右上の「紹介会員」欄に印字する。
+ putText(ctx,s,left,top,referrerName,785,181,235,21,"left");
+ putText(ctx,s,left,top,referrerNumber.slice(0,2),765,201,45,17,"center");
+ putText(ctx,s,left,top,referrerNumber.slice(2,4),850,201,45,17,"center");
+ putText(ctx,s,left,top,referrerNumber.slice(4,9),935,201,78,17,"center");
 
  // 携帯番号は（080）1234-5678の形に分け、先頭3桁だけを括弧内へ配置。
  if(phone.formatted){
