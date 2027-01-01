@@ -4087,6 +4087,9 @@ function getCustomerRankForOrder() {
   id: customer?.id || "",
   name: customer?.name || "一般購入",
   memberNumber: customer?.memberNumber || "",
+  referrerCustomerId: customer?.referrerCustomerId || "",
+  referrerName: customer?.referrerName || "",
+  referrerMemberNumber: customer?.referrerMemberNumber || "",
   rank: effectiveRank,
   registeredRank: registeredRank
 };
