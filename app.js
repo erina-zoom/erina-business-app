@@ -307,22 +307,29 @@ async function refreshGroupPage() {
     const group=document.createElement("section");
     group.className="rm-dashboard-group";
     const heading=document.createElement("h3");
-    heading.textContent=(members[0].rm_name||"氏名未登録")+"（"+(members[0].member_rank||"会員")+"）の紹介グループ";
+    heading.textContent="紹介ツリー";
     group.appendChild(heading);
     let groupCount=0,groupPoints=0;
+    members.sort((a,b)=>Number(a.depth)-Number(b.depth));
     members.forEach(member=>{
+      const depth=Number(member.depth);
+      const isUpline=depth<0 || member.visibility_mode==="upline";
       const count=Number(member.item_count||0);
       const points=Number(member.points||0);
-      groupCount+=count;groupPoints+=points;totalMembers++;
+      if(!isUpline){groupCount+=count;groupPoints+=points;totalMembers++;}
       const line=document.createElement("div");
-      line.className="rm-dashboard-member"+(Number(member.depth)===0?" rm-dashboard-root":"");
+      line.className="rm-dashboard-member"+(depth===0?" rm-dashboard-root":"")+(isUpline?" rm-dashboard-upline":"");
       const name=document.createElement("strong");
-      name.textContent=(Number(member.depth)>0?"　".repeat(Math.min(Number(member.depth),5))+"└ ":"★ ")+(member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
-      const stats=document.createElement("span");
-      stats.textContent=count.toLocaleString("ja-JP")+"個 / "+points.toFixed(2)+"pt";
-      line.append(name,stats);
+      const prefix=isUpline?"⓪ ":depth===0?"∟ ":"　".repeat(Math.min(Math.max(depth-1,0),5))+"∟ ";
+      name.textContent=prefix+(member.display_name||"氏名未登録")+"（"+(member.member_rank||"ランク未登録")+"）";
+      line.appendChild(name);
+      if(!isUpline){
+        const stats=document.createElement("span");
+        stats.textContent=count.toLocaleString("ja-JP")+"個 / "+points.toFixed(2)+"pt";
+        line.appendChild(stats);
+      }
       group.appendChild(line);
-      if(member.visibility_mode==="details") {
+      if(!isUpline && member.visibility_mode==="details") {
         const detailButton=document.createElement("button");
         detailButton.type="button";
         detailButton.className="secondary-button rm-member-detail-toggle";
@@ -364,16 +371,10 @@ async function refreshGroupPage() {
       }
     });
     totalCount+=groupCount;totalPoints+=groupPoints;
-    const goal=document.createElement("p");
-    goal.className="rm-dashboard-goal";
-    goal.textContent="設定目標："+Number(members[0].goal_count||0).toLocaleString("ja-JP")+"個 / "+Number(members[0].goal_points||0).toFixed(2)+"pt";
-    const remaining=document.createElement("p");
-    remaining.className="rm-dashboard-goal";
-    remaining.textContent="目標まであと："+Math.max(Number(members[0].goal_count||0)-groupCount,0).toLocaleString("ja-JP")+"個 / "+Math.max(Number(members[0].goal_points||0)-groupPoints,0).toFixed(2)+"pt";
     const subtotal=document.createElement("p");
     subtotal.className="rm-dashboard-goal";
     subtotal.textContent="グループ合計："+groupCount.toLocaleString("ja-JP")+"個 / "+groupPoints.toFixed(2)+"pt";
-    group.append(goal,remaining,subtotal);
+    group.append(subtotal);
     panel.appendChild(group);
   });
   if(!groups.size) {
