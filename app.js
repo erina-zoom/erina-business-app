@@ -592,6 +592,9 @@ async function syncCustomersToCloud(supabase, userId, rows) {
     rank: customer.rank || "",
     phone: customer.phone || "",
     address: customer.address || "",
+    referrer_customer_id: customer.referrerCustomerId || null,
+    referrer_name: customer.referrerName || "",
+    referrer_member_number: customer.referrerMemberNumber || "",
     created_at: customer.createdAt || customer.created_at || new Date().toISOString()
   }));
 
@@ -671,6 +674,9 @@ function customerFromCloud(row) {
     rank: row.rank || "",
     phone: row.phone || "",
     address: row.address || "",
+    referrerCustomerId: row.referrer_customer_id || "",
+    referrerName: row.referrer_name || "",
+    referrerMemberNumber: row.referrer_member_number || "",
     createdAt: row.created_at || new Date().toISOString()
   };
 }
@@ -1860,6 +1866,7 @@ function renderCustomers() {
   const list = document.getElementById("customer-list");
   const search = document.getElementById("customer-search");
   if (!list) return;
+  populateCustomerRelationshipOptions();
 
   const keyword = search?.value.trim().toLocaleLowerCase("ja-JP") || "";
   const allOrders = getOrders();
@@ -2128,6 +2135,10 @@ function recalculateOrder(order) {
   });
 }
 
+function populateCustomerRelationshipOptions() {
+  const configs=[["customer-existing-select","新しいお客様を入力"],["customer-referrer-select","紹介者を選択しない"]];
+  configs.forEach(([id,label])=>{const el=document.getElementById(id);if(!el)return;const old=el.value;el.replaceChildren();const blank=document.createElement("option");blank.value="";blank.textContent=label;el.appendChild(blank);customers.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name+(c.memberNumber?" / "+c.memberNumber:"");el.appendChild(o);});if([...el.options].some(o=>o.value===old))el.value=old;});
+}
 function addCustomer() {
   const nameInput = document.getElementById("customer-name");
   const rankInput = document.getElementById("customer-rank");
@@ -2142,6 +2153,7 @@ function addCustomer() {
     return;
   }
 
+  const referrer=customers.find(c=>String(c.id)===String(document.getElementById("customer-referrer-select")?.value||""));
   customers.push({
     id: createRecordId(),
     name,
@@ -2149,6 +2161,9 @@ function addCustomer() {
     phone: phoneInput.value.trim(),
     address: addressInput.value.trim(),
 memberNumber: numberInput.value.trim(),
+referrerCustomerId: referrer?.id || "",
+referrerName: referrer?.name || document.getElementById("customer-referrer-name")?.value.trim() || "",
+referrerMemberNumber: referrer?.memberNumber || document.getElementById("customer-referrer-number")?.value.trim() || "",
 createdAt: new Date().toISOString()
   });
 
@@ -2161,6 +2176,8 @@ renderOrderCustomerOptions();
   addressInput.value = "";
 numberInput.value = "";
 
+  ["customer-existing-select","customer-referrer-select","customer-referrer-name","customer-referrer-number"].forEach(id=>{const el=document.getElementById(id);if(el)el.value="";});
+  populateCustomerRelationshipOptions();
   alert("お客様を登録しました。");
 }
 
